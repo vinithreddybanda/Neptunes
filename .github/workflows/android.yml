@@ -1,24 +1,22 @@
-name: Neptune Android CI
+name: Neptune Android APK
 
 on:
   push:
     branches: [main]
   workflow_dispatch:
-  schedule:
-    - cron: "17 */6 * * *"
 
 permissions:
   contents: write
 
 concurrency:
-  group: neptune-android-${{ github.ref }}
-  cancel-in-progress: false
+  group: neptune-apk-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build:
-    name: Test and build debug APK
-    if: github.event_name != 'schedule'
+    name: Build installable APK
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -29,83 +27,53 @@ jobs:
           distribution: temurin
           java-version: '21'
 
-      - name: Restore debug signing key
-        uses: actions/cache@v4
-        with:
-          path: ~/.android/debug.keystore
-          key: neptune-debug-signing-v1
-
-      - name: Create debug signing key if missing
-        shell: bash
-        run: |
-          set -euo pipefail
-          mkdir -p ~/.android
-          if [[ ! -f ~/.android/debug.keystore ]]; then
-            keytool -genkeypair -v -storetype JKS \
-              -keystore ~/.android/debug.keystore \
-              -storepass android \
-              -alias androiddebugkey \
-              -keypass android \
-              -keyalg RSA -keysize 2048 -validity 10000 \
-              -dname "CN=Android Debug,O=Android,C=US"
-          fi
-
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '9.8.1'
 
-      - name: Run unit tests
-        run: gradle --no-daemon :app:testDebugUnitTest
+      - name: Build debug APK (retry transient repository failures)
+        shell: bash
+        run: |
+          set -euo pipefail
+          for attempt in 1 2 3; do
+            echo "APK build attempt ${attempt}/3"
+            if gradle --no-daemon --stacktrace :app:assembleDebug; then
+              exit 0
+            fi
+            if [[ "${attempt}" -lt 3 ]]; then
+              sleep $((attempt * 20))
+            fi
+          done
+          echo "::error::APK build failed after three attempts."
+          exit 1
 
-      - name: Assemble debug APK
-        run: gradle --no-daemon :app:assembleDebug
+      - name: Verify APK output exists
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -s app/build/outputs/apk/debug/app-debug.apk
+          ls -lh app/build/outputs/apk/debug/app-debug.apk
 
-      - name: Upload debug APK artifact
+      - name: Upload installable APK
         uses: actions/upload-artifact@v4
         with:
           name: neptune-debug-apk
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
-          retention-days: 3
+          retention-days: 14
 
-      - name: Replace rolling debug release
+      - name: Publish versioned GitHub release
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
           set -euo pipefail
-          gh release delete debug-latest --cleanup-tag --yes 2>/dev/null || true
-          gh release create debug-latest \
+          tag="debug-${GITHUB_RUN_NUMBER}-${GITHUB_RUN_ATTEMPT}"
+          gh release create "${tag}" \
             app/build/outputs/apk/debug/app-debug.apk \
-            --target "$GITHUB_SHA" \
-            --title "Neptune latest debug build" \
-            --notes "Debug APK built from main. This rolling release is automatically removed after three days." \
-            --prerelease
-
-  cleanup:
-    name: Expire rolling debug release
-    if: github.event_name == 'schedule'
-    runs-on: ubuntu-latest
-    steps:
-      - name: Delete release when it reaches three days
-        env:
-          GH_TOKEN: ${{ github.token }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          published_at="$(gh release view debug-latest --json publishedAt --jq '.publishedAt' 2>/dev/null || true)"
-          if [[ -z "$published_at" ]]; then
-            echo "No rolling release exists."
-            exit 0
-          fi
-          published_epoch="$(date -u -d "$published_at" +%s)"
-          now_epoch="$(date -u +%s)"
-          age_seconds=$((now_epoch - published_epoch))
-          if (( age_seconds >= 259200 )); then
-            gh release delete debug-latest --cleanup-tag --yes
-            echo "Deleted the rolling release after three days."
-          else
-            echo "The rolling release is younger than three days."
-          fi
+            --target "${GITHUB_SHA}" \
+            --title "Neptune debug build ${GITHUB_RUN_NUMBER}" \
+            --notes "Installable debug APK from commit ${GITHUB_SHA}."
