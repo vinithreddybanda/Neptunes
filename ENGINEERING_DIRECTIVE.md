@@ -45,6 +45,12 @@ Reject loud, oversaturated default palettes. Use restrained, iOS-informed visual
 - Avoid unnecessary borders, cards, containers, and decorative chrome. Every visible element must earn its place.
 - Preserve contrast, touch-target, font-scaling, and accessibility requirements; visual minimalism is not an excuse to weaken usability.
 
+### Typography rules
+- Use Plus Jakarta Sans as the only application typeface.
+- Use the bold (700) weight for all visible text. Do not introduce light, regular, medium, or thin text styles.
+- Centralize the font resource and Material typography tokens in `ui/theme/Type.kt`; screens must consume shared typography styles rather than declaring their own font families.
+- Keep typography reusable and semantic. Change hierarchy through size, line height, and spacing—not lighter font weights.
+
 ## 4. UI/UX and motion standards
 
 - Design a coherent, native-feeling music experience. Do not copy another product's interface blindly or add visual patterns without a clear user benefit.
