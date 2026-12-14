@@ -1,29 +1,35 @@
 package com.vinithreddybanda.neptune.ui.theme
 
 import androidx.compose.material3.Typography
+import androidx.compose.ui.text.ExperimentalTextApi
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import com.vinithreddybanda.neptune.R
 
 /**
- * The single application typeface.
- *
- * Keep typography tokens centralized here; screens should consume Material
- * typography styles instead of declaring independent font families.
+ * The app's only typeface. The bundled variable font is pinned to its real
+ * 700 weight axis, matching Convx's Plus Jakarta Sans registration.
  */
+@OptIn(ExperimentalTextApi::class)
 val PlusJakartaSans = FontFamily(
     Font(
         resId = R.font.plus_jakarta_sans,
-        weight = FontWeight.Bold
+        weight = FontWeight.Bold,
+        variationSettings = FontVariation.Settings(
+            FontVariation.weight(700)
+        )
     )
 )
 
-private fun androidx.compose.ui.text.TextStyle.neptuneBold() = copy(
+private fun TextStyle.neptuneBold() = copy(
     fontFamily = PlusJakartaSans,
     fontWeight = FontWeight.Bold
 )
 
+/** Every Material text role resolves to Plus Jakarta Sans Bold (700). */
 val NeptuneTypography: Typography = Typography().let { base ->
     base.copy(
         displayLarge = base.displayLarge.neptuneBold(),
