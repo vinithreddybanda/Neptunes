@@ -25,6 +25,7 @@ import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
+import com.vinithreddybanda.neptune.ui.theme.NeptuneTypography
 import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
@@ -56,7 +57,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
-            MaterialTheme(colorScheme = darkColorScheme(
+            MaterialTheme(typography = NeptuneTypography, colorScheme = darkColorScheme(
                 background = Ink,
                 surface = Panel,
                 onBackground = Paper,
@@ -91,7 +92,7 @@ private fun NeptuneApp() {
                             Text(
                                 text = item.symbol,
                                 fontSize = 22.sp,
-                                fontWeight = FontWeight.Light
+                                fontWeight = FontWeight.Bold
                             )
                         },
                         label = {
@@ -156,7 +157,7 @@ private fun Header() {
                 .background(Panel, CircleShape),
             contentAlignment = Alignment.Center
         ) {
-            Text("N", color = Paper, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+            Text("N", color = Paper, fontSize = 15.sp, fontWeight = FontWeight.Bold)
         }
     }
 }
@@ -168,7 +169,7 @@ private fun HomeContent(onOpenLibrary: () -> Unit) {
         color = Paper,
         fontSize = 38.sp,
         lineHeight = 43.sp,
-        fontWeight = FontWeight.SemiBold,
+        fontWeight = FontWeight.Bold,
         letterSpacing = (-1.4).sp
     )
     Spacer(Modifier.height(12.dp))
@@ -196,7 +197,7 @@ private fun HomeContent(onOpenLibrary: () -> Unit) {
                     color = Muted,
                     fontSize = 10.sp,
                     letterSpacing = 1.8.sp,
-                    fontWeight = FontWeight.Medium
+                    fontWeight = FontWeight.Bold
                 )
                 Text("♫", color = Paper, fontSize = 22.sp)
             }
@@ -205,7 +206,7 @@ private fun HomeContent(onOpenLibrary: () -> Unit) {
                 text = "Start with your music",
                 color = Paper,
                 fontSize = 21.sp,
-                fontWeight = FontWeight.SemiBold
+                fontWeight = FontWeight.Bold
             )
             Spacer(Modifier.height(7.dp))
             Text(
@@ -231,7 +232,7 @@ private fun HomeContent(onOpenLibrary: () -> Unit) {
                         text = "Open library",
                         color = Ink,
                         fontSize = 13.sp,
-                        fontWeight = FontWeight.SemiBold
+                        fontWeight = FontWeight.Bold
                     )
                     Spacer(Modifier.width(8.dp))
                     Text("↗", color = Ink, fontSize = 15.sp)
@@ -273,7 +274,7 @@ private fun MoodTile(
             modifier = Modifier.padding(15.dp),
             verticalArrangement = Arrangement.Bottom
         ) {
-            Text(title, color = Paper, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+            Text(title, color = Paper, fontSize = 16.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(4.dp))
             Text(subtitle, color = Muted, fontSize = 11.sp)
         }
@@ -289,7 +290,7 @@ private fun SearchContent(
         text = "Find your sound.",
         color = Paper,
         fontSize = 32.sp,
-        fontWeight = FontWeight.SemiBold,
+        fontWeight = FontWeight.Bold,
         letterSpacing = (-0.8).sp
     )
     Spacer(Modifier.height(22.dp))
@@ -344,7 +345,7 @@ private fun LibraryContent() {
         text = "Your library.",
         color = Paper,
         fontSize = 32.sp,
-        fontWeight = FontWeight.SemiBold,
+        fontWeight = FontWeight.Bold,
         letterSpacing = (-0.8).sp
     )
     Spacer(Modifier.height(8.dp))
@@ -377,7 +378,7 @@ private fun LibraryContent() {
                 text = "Nothing here yet",
                 color = Paper,
                 fontSize = 17.sp,
-                fontWeight = FontWeight.SemiBold
+                fontWeight = FontWeight.Bold
             )
             Spacer(Modifier.height(6.dp))
             Text(
@@ -402,7 +403,7 @@ private fun SectionHeading(title: String, trailing: String) {
             color = Muted,
             fontSize = 10.sp,
             letterSpacing = 1.6.sp,
-            fontWeight = FontWeight.Medium
+            fontWeight = FontWeight.Bold
         )
         Text(trailing, color = Muted, fontSize = 10.sp)
     }
