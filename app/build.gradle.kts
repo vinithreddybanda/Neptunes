@@ -5,7 +5,7 @@ plugins {
 
 android {
     namespace = "com.vinithreddybanda.neptune"
-    compileSdk = 36
+    compileSdk = 37
 
     defaultConfig {
         applicationId = "com.vinithreddybanda.neptune"
@@ -23,7 +23,6 @@ android {
         sourceCompatibility = JavaVersion.VERSION_21
         targetCompatibility = JavaVersion.VERSION_21
     }
-
 }
 
 dependencies {
