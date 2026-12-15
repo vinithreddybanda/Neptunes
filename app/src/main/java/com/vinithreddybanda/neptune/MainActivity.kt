@@ -26,9 +26,8 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import com.vinithreddybanda.neptune.ui.theme.NeptuneTypography
-import com.vinithreddybanda.neptune.ui.components.icons.NeptuneGlyphs
-import com.vinithreddybanda.neptune.ui.components.icons.NeptuneIcon
-import com.vinithreddybanda.neptune.ui.components.icons.NeptuneIconTransition
+import com.vinithreddybanda.neptune.ui.components.icons.NeptuneSymbol
+import com.vinithreddybanda.neptune.ui.components.icons.NeptuneSymbolType
 import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
@@ -39,7 +38,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -50,10 +48,10 @@ private val Line = Color(0xFF292929)
 private val Muted = Color(0xFF929292)
 private val Paper = Color(0xFFF5F5F5)
 
-private enum class Destination(val label: String, val icon: ImageVector) {
-    Home("Home", NeptuneGlyphs.Home),
-    Search("Search", NeptuneGlyphs.Search),
-    Library("Library", NeptuneGlyphs.Library)
+private enum class Destination(val label: String, val symbol: NeptuneSymbolType) {
+    HOME("Home", NeptuneSymbolType.HOME),
+    SEARCH("Search", NeptuneSymbolType.SEARCH),
+    LIBRARY("Library", NeptuneSymbolType.LIBRARY)
 }
 
 class MainActivity : ComponentActivity() {
@@ -77,8 +75,9 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 private fun NeptuneApp() {
-    var destination by remember { mutableStateOf(Destination.Home) }
+    var destination by remember { mutableStateOf(Destination.HOME) }
     var query by remember { mutableStateOf("") }
+    var iconAnimationKeys by remember { mutableStateOf(emptyMap<Destination, Int>()) }
 
     Scaffold(
         containerColor = Ink,
@@ -90,13 +89,18 @@ private fun NeptuneApp() {
                 Destination.entries.forEach { item ->
                     NavigationBarItem(
                         selected = destination == item,
-                        onClick = { destination = item },
+                        onClick = {
+                            destination = item
+                            iconAnimationKeys = iconAnimationKeys + (
+                                item to ((iconAnimationKeys[item] ?: 0) + 1)
+                            )
+                        },
                         icon = {
-                            NeptuneIconTransition(
-                                active = destination == item,
-                                activeImage = item.icon,
-                                inactiveImage = item.icon,
+                            NeptuneSymbol(
+                                symbol = item.symbol,
                                 contentDescription = item.label,
+                                selected = destination == item,
+                                animationKey = iconAnimationKeys[item] ?: 0,
                                 size = 24.dp,
                                 tint = if (destination == item) Paper else Muted
                             )
@@ -121,14 +125,14 @@ private fun NeptuneApp() {
             Spacer(Modifier.height(34.dp))
 
             when (destination) {
-                Destination.Home -> HomeContent(
-                    onOpenLibrary = { destination = Destination.Library }
+                Destination.HOME -> HomeContent(
+                    onOpenLibrary = { destination = Destination.LIBRARY }
                 )
-                Destination.Search -> SearchContent(
+                Destination.SEARCH -> SearchContent(
                     query = query,
                     onQueryChange = { query = it }
                 )
-                Destination.Library -> LibraryContent()
+                Destination.LIBRARY -> LibraryContent()
             }
         }
     }
@@ -184,7 +188,13 @@ private fun HomeContent(onOpenLibrary: () -> Unit) {
                     letterSpacing = 1.8.sp,
                     fontWeight = FontWeight.Bold
                 )
-                NeptuneIcon(NeptuneGlyphs.MusicNote, null, size = 22.dp, tint = Paper)
+                NeptuneSymbol(
+                    symbol = NeptuneSymbolType.MUSIC_NOTE,
+                    contentDescription = "Music",
+                    size = 22.dp,
+                    tint = Paper,
+                    animationEnabled = false
+                )
             }
             Spacer(Modifier.height(20.dp))
             Surface(
@@ -206,7 +216,13 @@ private fun HomeContent(onOpenLibrary: () -> Unit) {
                         fontWeight = FontWeight.Bold
                     )
                     Spacer(Modifier.width(8.dp))
-                    NeptuneIcon(NeptuneGlyphs.ArrowUpRight, null, size = 16.dp, tint = Ink)
+                    NeptuneSymbol(
+                        symbol = NeptuneSymbolType.ARROW_UP_RIGHT,
+                        contentDescription = null,
+                        size = 16.dp,
+                        tint = Ink,
+                        animationEnabled = false
+                    )
                 }
             }
         }
@@ -271,7 +287,13 @@ private fun SearchContent(
                 .padding(horizontal = 16.dp, vertical = 15.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            NeptuneIcon(NeptuneGlyphs.Search, null, size = 20.dp, tint = Muted)
+            NeptuneSymbol(
+                symbol = NeptuneSymbolType.SEARCH,
+                contentDescription = "Search",
+                size = 20.dp,
+                tint = Muted,
+                animationEnabled = false
+            )
             Spacer(Modifier.width(10.dp))
             BasicTextField(
                 value = query,
@@ -317,7 +339,13 @@ private fun LibraryContent() {
                     .background(Color(0xFF202020), CircleShape),
                 contentAlignment = Alignment.Center
             ) {
-                NeptuneIcon(NeptuneGlyphs.MusicNote, null, size = 26.dp, tint = Paper)
+                NeptuneSymbol(
+                    symbol = NeptuneSymbolType.MUSIC_NOTE,
+                    contentDescription = "Music",
+                    size = 26.dp,
+                    tint = Paper,
+                    animationEnabled = false
+                )
             }
             Spacer(Modifier.height(16.dp))
             Text(
