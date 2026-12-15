@@ -52,9 +52,9 @@ private enum class Destination(
     val label: String,
     val symbol: NeptuneSymbolType,
 ) {
-    Home("Home", NeptuneSymbolType.Home),
-    Search("Search", NeptuneSymbolType.Search),
-    Library("Library", NeptuneSymbolType.Library),
+    HOME("Home", NeptuneSymbolType.HOME),
+    SEARCH("Search", NeptuneSymbolType.SEARCH),
+    LIBRARY("Library", NeptuneSymbolType.LIBRARY),
 }
 
 class MainActivity : ComponentActivity() {
@@ -81,7 +81,7 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 private fun NeptuneApp() {
-    var destination by remember { mutableStateOf(Destination.Home) }
+    var destination by remember { mutableStateOf(Destination.HOME) }
     var query by remember { mutableStateOf("") }
     var iconAnimationKeys by remember { mutableStateOf(emptyMap<Destination, Int>()) }
 
@@ -132,9 +132,9 @@ private fun NeptuneApp() {
 
             when (destination) {
                 Destination.Home -> HomeContent(
-                    onOpenLibrary = { destination = Destination.Library },
+                    onOpenLibrary = { destination = Destination.LIBRARY },
                 )
-                Destination.Search -> SearchContent(
+                Destination.SEARCH -> SearchContent(
                     query = query,
                     onQueryChange = { query = it },
                 )
@@ -195,7 +195,7 @@ private fun HomeContent(onOpenLibrary: () -> Unit) {
                     fontWeight = FontWeight.Bold,
                 )
                 NeptuneSymbol(
-                    symbol = NeptuneSymbolType.MusicNote,
+                    symbol = NeptuneSymbolType.MUSIC_NOTE,
                     contentDescription = "Music",
                     size = 22.dp,
                     tint = Paper,
@@ -223,7 +223,7 @@ private fun HomeContent(onOpenLibrary: () -> Unit) {
                     )
                     Spacer(Modifier.width(8.dp))
                     NeptuneSymbol(
-                        symbol = NeptuneSymbolType.ArrowUpRight,
+                        symbol = NeptuneSymbolType.ARROW_UP_RIGHT,
                         contentDescription = null,
                         size = 16.dp,
                         tint = Ink,
