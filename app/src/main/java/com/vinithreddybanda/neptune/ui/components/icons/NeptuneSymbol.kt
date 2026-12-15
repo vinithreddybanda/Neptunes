@@ -92,7 +92,8 @@ fun NeptuneSymbol(
     ) {
         val scaleFactor = this.size.minDimension / 24f
         val center = Offset(this.size.width / 2f, this.size.height / 2f)
-        val motion = sin(PI * progress.value).toFloat()
+        val normalizedProgress = progress.value.coerceIn(0f, 1f)
+        val motion = sin(PI * normalizedProgress).toFloat()
 
         withTransform(
             transformBlock = {
