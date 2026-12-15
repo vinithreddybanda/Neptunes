@@ -18,8 +18,6 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.rotate
-import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -33,13 +31,13 @@ import kotlin.math.sin
  * platform-specific or third-party icon artwork.
  */
 enum class NeptuneSymbolType {
-    Home,
-    Search,
-    Library,
-    MusicNote,
-    ArrowUpRight,
-    Play,
-    Pause,
+    HOME,
+    SEARCH,
+    LIBRARY,
+    MUSIC_NOTE,
+    ARROW_UP_RIGHT,
+    PLAY,
+    PAUSE,
 }
 
 /**
@@ -102,13 +100,13 @@ fun NeptuneSymbol(
             },
             drawBlock = {
                 when (symbol) {
-                    NeptuneSymbolType.Home -> drawHomeSymbol(tint, motion)
-                    NeptuneSymbolType.Search -> drawSearchSymbol(tint, motion)
-                    NeptuneSymbolType.Library -> drawLibrarySymbol(tint, motion)
-                    NeptuneSymbolType.MusicNote -> drawMusicNoteSymbol(tint, motion)
-                    NeptuneSymbolType.ArrowUpRight -> drawArrowSymbol(tint, motion)
-                    NeptuneSymbolType.Play -> drawPlaySymbol(tint, motion)
-                    NeptuneSymbolType.Pause -> drawPauseSymbol(tint, motion)
+                    NeptuneSymbolType.HOME -> drawHomeSymbol(tint, motion)
+                    NeptuneSymbolType.SEARCH -> drawSearchSymbol(tint, motion)
+                    NeptuneSymbolType.LIBRARY -> drawLibrarySymbol(tint, motion)
+                    NeptuneSymbolType.MUSIC_NOTE -> drawMusicNoteSymbol(tint, motion)
+                    NeptuneSymbolType.ARROW_UP_RIGHT -> drawArrowSymbol(tint, motion)
+                    NeptuneSymbolType.PLAY -> drawPlaySymbol(tint, motion)
+                    NeptuneSymbolType.PAUSE -> drawPauseSymbol(tint, motion)
                 }
             },
         )
