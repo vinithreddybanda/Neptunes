@@ -156,7 +156,7 @@ private fun Header() {
 @Composable
 private fun HomeContent(onOpenLibrary: () -> Unit) {
     Text(
-        text = "Home.",
+        text = "Home",
         color = Paper,
         fontSize = 38.sp,
         lineHeight = 43.sp,
@@ -186,13 +186,6 @@ private fun HomeContent(onOpenLibrary: () -> Unit) {
                 )
                 NeptuneIcon(NeptuneGlyphs.MusicNote, null, size = 22.dp, tint = Paper)
             }
-            Spacer(Modifier.height(24.dp))
-            Text(
-                text = "Start with your music",
-                color = Paper,
-                fontSize = 21.sp,
-                fontWeight = FontWeight.Bold
-            )
             Spacer(Modifier.height(20.dp))
             Surface(
                 modifier = Modifier
@@ -339,17 +332,11 @@ private fun LibraryContent() {
 
 @Composable
 private fun SectionHeading(title: String) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(
-            text = title,
-            color = Muted,
-            fontSize = 10.sp,
-            letterSpacing = 1.6.sp,
-            fontWeight = FontWeight.Bold
-        )
-    }
+    Text(
+        text = title,
+        color = Muted,
+        fontSize = 10.sp,
+        letterSpacing = 1.6.sp,
+        fontWeight = FontWeight.Bold
+    )
 }
