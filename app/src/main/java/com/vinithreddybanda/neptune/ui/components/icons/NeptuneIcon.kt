@@ -1,6 +1,7 @@
 package com.vinithreddybanda.neptune.ui.components.icons
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.fadeIn
@@ -13,8 +14,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.size
 
 /** Shared icon renderer. Screens supply semantic glyphs; styling stays centralized. */
 @Composable
@@ -28,7 +31,7 @@ fun NeptuneIcon(
     Icon(
         imageVector = image,
         contentDescription = contentDescription,
-        modifier = modifier,
+        modifier = modifier.size(size),
         tint = tint,
     )
 }
@@ -45,6 +48,11 @@ fun NeptuneIconTransition(
     tint: Color,
 ) {
     val target = if (active) activeImage else inactiveImage
+    val scale by animateFloatAsState(
+        targetValue = if (active) 1.06f else 1f,
+        animationSpec = spring(dampingRatio = 0.78f, stiffness = 520f),
+        label = "neptune-icon-selection",
+    )
     AnimatedContent(
         targetState = target,
         modifier = modifier,
@@ -57,7 +65,7 @@ fun NeptuneIconTransition(
             imageVector = image,
             contentDescription = contentDescription,
             tint = tint,
-            modifier = Modifier,
+            modifier = Modifier.size(size).graphicsLayer { scaleX = scale; scaleY = scale },
         )
     }
 }
