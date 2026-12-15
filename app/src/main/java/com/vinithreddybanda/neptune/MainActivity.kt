@@ -137,19 +137,13 @@ private fun Header() {
     ) {
         Column {
             Text(
-                text = "NEPTUNES",
+                text = "Neptunes",
                 color = Paper,
-                fontSize = 15.sp,
+                fontSize = 18.sp,
                 fontWeight = FontWeight.Bold,
-                letterSpacing = 4.sp
+                letterSpacing = 0.sp
             )
             Spacer(Modifier.height(4.dp))
-            Text(
-                text = "YOUR MUSIC. YOUR SPACE.",
-                color = Muted,
-                fontSize = 9.sp,
-                letterSpacing = 2.sp
-            )
         }
         Box(
             modifier = Modifier
@@ -165,18 +159,12 @@ private fun Header() {
 @Composable
 private fun HomeContent(onOpenLibrary: () -> Unit) {
     Text(
-        text = "A quieter way\nto listen.",
+        text = "Home.",
         color = Paper,
         fontSize = 38.sp,
         lineHeight = 43.sp,
         fontWeight = FontWeight.Bold,
         letterSpacing = (-1.4).sp
-    )
-    Spacer(Modifier.height(12.dp))
-    Text(
-        text = "All your music, in one considered space.",
-        color = Muted,
-        fontSize = 14.sp
     )
     Spacer(Modifier.height(30.dp))
 
@@ -193,7 +181,7 @@ private fun HomeContent(onOpenLibrary: () -> Unit) {
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "YOUR COLLECTION",
+                    text = "Collection",
                     color = Muted,
                     fontSize = 10.sp,
                     letterSpacing = 1.8.sp,
@@ -207,13 +195,6 @@ private fun HomeContent(onOpenLibrary: () -> Unit) {
                 color = Paper,
                 fontSize = 21.sp,
                 fontWeight = FontWeight.Bold
-            )
-            Spacer(Modifier.height(7.dp))
-            Text(
-                text = "Your local music collection will live here.",
-                color = Muted,
-                fontSize = 13.sp,
-                lineHeight = 19.sp
             )
             Spacer(Modifier.height(20.dp))
             Surface(
@@ -242,18 +223,16 @@ private fun HomeContent(onOpenLibrary: () -> Unit) {
     }
 
     Spacer(Modifier.height(32.dp))
-    SectionHeading(title = "MADE FOR THE MOMENT", trailing = "01")
+    SectionHeading(title = "Moods", trailing = "")
     Spacer(Modifier.height(12.dp))
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         MoodTile(
             modifier = Modifier.weight(1f),
-            title = "Focus",
-            subtitle = "Stay in the flow"
+            title = "Focus"
         )
         MoodTile(
             modifier = Modifier.weight(1f),
-            title = "Unwind",
-            subtitle = "Take it slow"
+            title = "Unwind"
         )
     }
 }
@@ -261,8 +240,7 @@ private fun HomeContent(onOpenLibrary: () -> Unit) {
 @Composable
 private fun MoodTile(
     modifier: Modifier = Modifier,
-    title: String,
-    subtitle: String
+    title: String
 ) {
     Surface(
         modifier = modifier.height(112.dp),
@@ -275,8 +253,6 @@ private fun MoodTile(
             verticalArrangement = Arrangement.Bottom
         ) {
             Text(title, color = Paper, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.height(4.dp))
-            Text(subtitle, color = Muted, fontSize = 11.sp)
         }
     }
 }
@@ -287,7 +263,7 @@ private fun SearchContent(
     onQueryChange: (String) -> Unit
 ) {
     Text(
-        text = "Find your sound.",
+        text = "Search",
         color = Paper,
         fontSize = 32.sp,
         fontWeight = FontWeight.Bold,
@@ -323,36 +299,16 @@ private fun SearchContent(
             )
         }
     }
-    Spacer(Modifier.height(26.dp))
-    Text(
-        text = "SEARCH",
-        color = Muted,
-        fontSize = 10.sp,
-        letterSpacing = 1.8.sp
-    )
-    Spacer(Modifier.height(10.dp))
-    Text(
-        text = "Search becomes useful once your local library is indexed.",
-        color = Muted,
-        fontSize = 13.sp,
-        lineHeight = 19.sp
-    )
 }
 
 @Composable
 private fun LibraryContent() {
     Text(
-        text = "Your library.",
+        text = "Library",
         color = Paper,
         fontSize = 32.sp,
         fontWeight = FontWeight.Bold,
         letterSpacing = (-0.8).sp
-    )
-    Spacer(Modifier.height(8.dp))
-    Text(
-        text = "A home for every track.",
-        color = Muted,
-        fontSize = 14.sp
     )
     Spacer(Modifier.height(28.dp))
     Surface(
@@ -379,13 +335,6 @@ private fun LibraryContent() {
                 color = Paper,
                 fontSize = 17.sp,
                 fontWeight = FontWeight.Bold
-            )
-            Spacer(Modifier.height(6.dp))
-            Text(
-                text = "Your on-device tracks will appear in this space.",
-                color = Muted,
-                fontSize = 12.sp,
-                lineHeight = 18.sp
             )
         }
     }
