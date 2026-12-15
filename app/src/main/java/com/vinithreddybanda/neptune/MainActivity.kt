@@ -37,7 +37,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -143,15 +142,6 @@ private fun Header() {
                 fontWeight = FontWeight.Bold,
                 letterSpacing = 0.sp
             )
-            Spacer(Modifier.height(4.dp))
-        }
-        Box(
-            modifier = Modifier
-                .size(38.dp)
-                .background(Panel, CircleShape),
-            contentAlignment = Alignment.Center
-        ) {
-            Text("N", color = Paper, fontSize = 15.sp, fontWeight = FontWeight.Bold)
         }
     }
 }
@@ -223,7 +213,7 @@ private fun HomeContent(onOpenLibrary: () -> Unit) {
     }
 
     Spacer(Modifier.height(32.dp))
-    SectionHeading(title = "Moods", trailing = "")
+    SectionHeading(title = "Moods")
     Spacer(Modifier.height(12.dp))
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         MoodTile(
@@ -341,7 +331,7 @@ private fun LibraryContent() {
 }
 
 @Composable
-private fun SectionHeading(title: String, trailing: String) {
+private fun SectionHeading(title: String) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -354,6 +344,5 @@ private fun SectionHeading(title: String, trailing: String) {
             letterSpacing = 1.6.sp,
             fontWeight = FontWeight.Bold
         )
-        Text(trailing, color = Muted, fontSize = 10.sp)
     }
 }
