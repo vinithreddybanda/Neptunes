@@ -112,7 +112,6 @@ fun NeptuneSymbol(
         initialized.value = true
 
         if (shouldAnimate) {
-            progress.snapTo(0f)
             progress.animateTo(
                 targetValue = 1f,
                 animationSpec = spring(dampingRatio = 0.68f, stiffness = 520f),
