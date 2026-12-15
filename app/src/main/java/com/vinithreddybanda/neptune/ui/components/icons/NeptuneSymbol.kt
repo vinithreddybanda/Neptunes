@@ -40,6 +40,47 @@ enum class NeptuneSymbolType {
     PAUSE,
 }
 
+private val HomeOutline = Stroke(
+    width = 3.0f,
+    cap = StrokeCap.Round,
+    join = StrokeJoin.Round,
+)
+private val SearchOutline = Stroke(width = 3.0f, cap = StrokeCap.Round)
+private val ArrowOutline = Stroke(
+    width = 3.1f,
+    cap = StrokeCap.Round,
+    join = StrokeJoin.Round,
+)
+private val HomeRoofPath = Path().apply {
+    moveTo(3.5f, 11f)
+    lineTo(12f, 4.1f)
+    lineTo(20.5f, 11f)
+}
+private val HomeBodyPath = Path().apply {
+    moveTo(5.6f, 10.2f)
+    lineTo(5.6f, 18.6f)
+    cubicTo(5.6f, 19.8f, 6.4f, 20.6f, 7.6f, 20.6f)
+    lineTo(16.4f, 20.6f)
+    cubicTo(17.6f, 20.6f, 18.4f, 19.8f, 18.4f, 18.6f)
+    lineTo(18.4f, 10.2f)
+}
+private val ArrowPath = Path().apply {
+    moveTo(6.0f, 18.0f)
+    lineTo(18.0f, 6.0f)
+    moveTo(8.0f, 6.0f)
+    lineTo(18.0f, 6.0f)
+    lineTo(18.0f, 16.0f)
+}
+private val PlayPath = Path().apply {
+    moveTo(7.2f, 4.6f)
+    cubicTo(7.2f, 3.55f, 8.35f, 2.95f, 9.25f, 3.5f)
+    lineTo(19.25f, 9.55f)
+    cubicTo(20.15f, 10.1f, 20.15f, 11.4f, 19.25f, 11.95f)
+    lineTo(9.25f, 18.0f)
+    cubicTo(8.35f, 18.55f, 7.2f, 17.95f, 7.2f, 16.9f)
+    close()
+}
+
 /**
  * Renders a bold, rounded symbol and animates its own drawing layers when its
  * selection state changes or [animationKey] is incremented by an interaction.
@@ -115,30 +156,11 @@ fun NeptuneSymbol(
 }
 
 private fun DrawScope.drawHomeSymbol(color: Color, motion: Float) {
-    val outline = Stroke(
-        width = 3.0f,
-        cap = StrokeCap.Round,
-        join = StrokeJoin.Round,
-    )
-    val roof = Path().apply {
-        moveTo(3.5f, 11f)
-        lineTo(12f, 4.1f)
-        lineTo(20.5f, 11f)
-    }
-    val body = Path().apply {
-        moveTo(5.6f, 10.2f)
-        lineTo(5.6f, 18.6f)
-        cubicTo(5.6f, 19.8f, 6.4f, 20.6f, 7.6f, 20.6f)
-        lineTo(16.4f, 20.6f)
-        cubicTo(17.6f, 20.6f, 18.4f, 19.8f, 18.4f, 18.6f)
-        lineTo(18.4f, 10.2f)
-    }
-
     withTransform(
         transformBlock = { translate(top = -motion * 1.15f) },
-        drawBlock = { drawPath(roof, color, style = outline) },
+        drawBlock = { drawPath(HomeRoofPath, color, style = HomeOutline) },
     )
-    drawPath(body, color, style = outline)
+    drawPath(HomeBodyPath, color, style = HomeOutline)
 
     withTransform(
         transformBlock = {
@@ -164,7 +186,7 @@ private fun DrawScope.drawSearchSymbol(color: Color, motion: Float) {
         color = color,
         radius = 6.15f,
         center = Offset(10.1f, 10.1f),
-        style = Stroke(width = 3.0f, cap = StrokeCap.Round),
+        style = SearchOutline,
     )
 
     withTransform(
@@ -248,43 +270,21 @@ private fun DrawScope.drawMusicNoteSymbol(color: Color, motion: Float) {
 }
 
 private fun DrawScope.drawArrowSymbol(color: Color, motion: Float) {
-    val arrow = Path().apply {
-        moveTo(6.0f, 18.0f)
-        lineTo(18.0f, 6.0f)
-        moveTo(8.0f, 6.0f)
-        lineTo(18.0f, 6.0f)
-        lineTo(18.0f, 16.0f)
-    }
-
     withTransform(
         transformBlock = {
             translate(left = motion * 1.1f, top = -motion * 1.1f)
         },
         drawBlock = {
             drawPath(
-                path = arrow,
+                path = ArrowPath,
                 color = color,
-                style = Stroke(
-                    width = 3.1f,
-                    cap = StrokeCap.Round,
-                    join = StrokeJoin.Round,
-                ),
+                style = ArrowOutline,
             )
         },
     )
 }
 
 private fun DrawScope.drawPlaySymbol(color: Color, motion: Float) {
-    val play = Path().apply {
-        moveTo(7.2f, 4.6f)
-        cubicTo(7.2f, 3.55f, 8.35f, 2.95f, 9.25f, 3.5f)
-        lineTo(19.25f, 9.55f)
-        cubicTo(20.15f, 10.1f, 20.15f, 11.4f, 19.25f, 11.95f)
-        lineTo(9.25f, 18.0f)
-        cubicTo(8.35f, 18.55f, 7.2f, 17.95f, 7.2f, 16.9f)
-        close()
-    }
-
     withTransform(
         transformBlock = {
             scale(
@@ -293,7 +293,7 @@ private fun DrawScope.drawPlaySymbol(color: Color, motion: Float) {
                 pivot = Offset(12f, 12f),
             )
         },
-        drawBlock = { drawPath(play, color) },
+        drawBlock = { drawPath(PlayPath, color) },
     )
 }
 
