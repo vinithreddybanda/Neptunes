@@ -25,10 +25,6 @@ import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
-import com.vinithreddybanda.neptune.ui.theme.NeptuneTypography
-import com.vinithreddybanda.neptune.ui.components.icons.NeptuneGlyphs
-import com.vinithreddybanda.neptune.ui.components.icons.NeptuneIcon
-import com.vinithreddybanda.neptune.ui.components.icons.NeptuneIconTransition
 import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
@@ -39,10 +35,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.vinithreddybanda.neptune.ui.components.icons.NeptuneSymbol
+import com.vinithreddybanda.neptune.ui.components.icons.NeptuneSymbolType
+import com.vinithreddybanda.neptune.ui.theme.NeptuneTypography
 
 private val Ink = Color(0xFF090909)
 private val Panel = Color(0xFF141414)
@@ -50,25 +48,31 @@ private val Line = Color(0xFF292929)
 private val Muted = Color(0xFF929292)
 private val Paper = Color(0xFFF5F5F5)
 
-private enum class Destination(val label: String, val icon: ImageVector) {
-    Home("Home", NeptuneGlyphs.Home),
-    Search("Search", NeptuneGlyphs.Search),
-    Library("Library", NeptuneGlyphs.Library)
+private enum class Destination(
+    val label: String,
+    val symbol: NeptuneSymbolType,
+) {
+    Home("Home", NeptuneSymbolType.Home),
+    Search("Search", NeptuneSymbolType.Search),
+    Library("Library", NeptuneSymbolType.Library),
 }
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
-            MaterialTheme(typography = NeptuneTypography, colorScheme = darkColorScheme(
-                background = Ink,
-                surface = Panel,
-                onBackground = Paper,
-                onSurface = Paper,
-                primary = Paper,
-                onPrimary = Ink,
-                secondary = Muted
-            )) {
+            MaterialTheme(
+                typography = NeptuneTypography,
+                colorScheme = darkColorScheme(
+                    background = Ink,
+                    surface = Panel,
+                    onBackground = Paper,
+                    onSurface = Paper,
+                    primary = Paper,
+                    onPrimary = Ink,
+                    secondary = Muted,
+                ),
+            ) {
                 NeptuneApp()
             }
         }
@@ -79,42 +83,48 @@ class MainActivity : ComponentActivity() {
 private fun NeptuneApp() {
     var destination by remember { mutableStateOf(Destination.Home) }
     var query by remember { mutableStateOf("") }
+    var iconAnimationKeys by remember { mutableStateOf(emptyMap<Destination, Int>()) }
 
     Scaffold(
         containerColor = Ink,
         bottomBar = {
             NavigationBar(
                 containerColor = Color(0xFF0E0E0E),
-                contentColor = Paper
+                contentColor = Paper,
             ) {
                 Destination.entries.forEach { item ->
                     NavigationBarItem(
                         selected = destination == item,
-                        onClick = { destination = item },
+                        onClick = {
+                            destination = item
+                            iconAnimationKeys = iconAnimationKeys + (
+                                item to ((iconAnimationKeys[item] ?: 0) + 1)
+                            )
+                        },
                         icon = {
-                            NeptuneIconTransition(
-                                active = destination == item,
-                                activeImage = item.icon,
-                                inactiveImage = item.icon,
+                            NeptuneSymbol(
+                                symbol = item.symbol,
                                 contentDescription = item.label,
+                                selected = destination == item,
+                                animationKey = iconAnimationKeys[item] ?: 0,
                                 size = 24.dp,
-                                tint = if (destination == item) Paper else Muted
+                                tint = if (destination == item) Paper else Muted,
                             )
                         },
                         label = {
                             Text(text = item.label, fontSize = 11.sp)
-                        }
+                        },
                     )
                 }
             }
-        }
+        },
     ) { innerPadding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .background(Ink)
                 .padding(innerPadding)
-                .padding(horizontal = 22.dp)
+                .padding(horizontal = 22.dp),
         ) {
             Spacer(Modifier.height(22.dp))
             Header()
@@ -122,11 +132,11 @@ private fun NeptuneApp() {
 
             when (destination) {
                 Destination.Home -> HomeContent(
-                    onOpenLibrary = { destination = Destination.Library }
+                    onOpenLibrary = { destination = Destination.Library },
                 )
                 Destination.Search -> SearchContent(
                     query = query,
-                    onQueryChange = { query = it }
+                    onQueryChange = { query = it },
                 )
                 Destination.Library -> LibraryContent()
             }
@@ -139,7 +149,7 @@ private fun Header() {
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween
+        horizontalArrangement = Arrangement.SpaceBetween,
     ) {
         Column {
             Text(
@@ -147,7 +157,7 @@ private fun Header() {
                 color = Paper,
                 fontSize = 18.sp,
                 fontWeight = FontWeight.Bold,
-                letterSpacing = 0.sp
+                letterSpacing = 0.sp,
             )
         }
     }
@@ -161,7 +171,7 @@ private fun HomeContent(onOpenLibrary: () -> Unit) {
         fontSize = 38.sp,
         lineHeight = 43.sp,
         fontWeight = FontWeight.Bold,
-        letterSpacing = (-1.4).sp
+        letterSpacing = (-1.4).sp,
     )
     Spacer(Modifier.height(30.dp))
 
@@ -169,22 +179,28 @@ private fun HomeContent(onOpenLibrary: () -> Unit) {
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(24.dp),
         color = Panel,
-        border = BorderStroke(1.dp, Line)
+        border = BorderStroke(1.dp, Line),
     ) {
         Column(modifier = Modifier.padding(20.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
                     text = "Collection",
                     color = Muted,
                     fontSize = 10.sp,
                     letterSpacing = 1.8.sp,
-                    fontWeight = FontWeight.Bold
+                    fontWeight = FontWeight.Bold,
                 )
-                NeptuneIcon(NeptuneGlyphs.MusicNote, null, size = 22.dp, tint = Paper)
+                NeptuneSymbol(
+                    symbol = NeptuneSymbolType.MusicNote,
+                    contentDescription = "Music",
+                    size = 22.dp,
+                    tint = Paper,
+                    animationEnabled = false,
+                )
             }
             Spacer(Modifier.height(20.dp))
             Surface(
@@ -192,21 +208,27 @@ private fun HomeContent(onOpenLibrary: () -> Unit) {
                     .fillMaxWidth()
                     .clickable(onClick = onOpenLibrary),
                 color = Paper,
-                shape = RoundedCornerShape(14.dp)
+                shape = RoundedCornerShape(14.dp),
             ) {
                 Row(
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 13.dp),
                     horizontalArrangement = Arrangement.Center,
-                    verticalAlignment = Alignment.CenterVertically
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
                         text = "Open library",
                         color = Ink,
                         fontSize = 13.sp,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.Bold,
                     )
                     Spacer(Modifier.width(8.dp))
-                    NeptuneIcon(NeptuneGlyphs.ArrowUpRight, null, size = 16.dp, tint = Ink)
+                    NeptuneSymbol(
+                        symbol = NeptuneSymbolType.ArrowUpRight,
+                        contentDescription = null,
+                        size = 16.dp,
+                        tint = Ink,
+                        animationEnabled = false,
+                    )
                 }
             }
         }
@@ -218,11 +240,11 @@ private fun HomeContent(onOpenLibrary: () -> Unit) {
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         MoodTile(
             modifier = Modifier.weight(1f),
-            title = "Focus"
+            title = "Focus",
         )
         MoodTile(
             modifier = Modifier.weight(1f),
-            title = "Unwind"
+            title = "Unwind",
         )
     }
 }
@@ -230,17 +252,17 @@ private fun HomeContent(onOpenLibrary: () -> Unit) {
 @Composable
 private fun MoodTile(
     modifier: Modifier = Modifier,
-    title: String
+    title: String,
 ) {
     Surface(
         modifier = modifier.height(112.dp),
         color = Color(0xFF101010),
         shape = RoundedCornerShape(18.dp),
-        border = BorderStroke(1.dp, Line)
+        border = BorderStroke(1.dp, Line),
     ) {
         Column(
             modifier = Modifier.padding(15.dp),
-            verticalArrangement = Arrangement.Bottom
+            verticalArrangement = Arrangement.Bottom,
         ) {
             Text(title, color = Paper, fontSize = 16.sp, fontWeight = FontWeight.Bold)
         }
@@ -250,28 +272,34 @@ private fun MoodTile(
 @Composable
 private fun SearchContent(
     query: String,
-    onQueryChange: (String) -> Unit
+    onQueryChange: (String) -> Unit,
 ) {
     Text(
         text = "Search",
         color = Paper,
         fontSize = 32.sp,
         fontWeight = FontWeight.Bold,
-        letterSpacing = (-0.8).sp
+        letterSpacing = (-0.8).sp,
     )
     Spacer(Modifier.height(22.dp))
     Surface(
         color = Panel,
         shape = RoundedCornerShape(15.dp),
-        border = BorderStroke(1.dp, Line)
+        border = BorderStroke(1.dp, Line),
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp, vertical = 15.dp),
-            verticalAlignment = Alignment.CenterVertically
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            NeptuneIcon(NeptuneGlyphs.Search, null, size = 20.dp, tint = Muted)
+            NeptuneSymbol(
+                symbol = NeptuneSymbolType.Search,
+                contentDescription = "Search",
+                size = 20.dp,
+                tint = Muted,
+                animationEnabled = false,
+            )
             Spacer(Modifier.width(10.dp))
             BasicTextField(
                 value = query,
@@ -285,7 +313,7 @@ private fun SearchContent(
                         }
                         innerTextField()
                     }
-                }
+                },
             )
         }
     }
@@ -298,33 +326,39 @@ private fun LibraryContent() {
         color = Paper,
         fontSize = 32.sp,
         fontWeight = FontWeight.Bold,
-        letterSpacing = (-0.8).sp
+        letterSpacing = (-0.8).sp,
     )
     Spacer(Modifier.height(28.dp))
     Surface(
         modifier = Modifier.fillMaxWidth(),
         color = Panel,
         shape = RoundedCornerShape(20.dp),
-        border = BorderStroke(1.dp, Line)
+        border = BorderStroke(1.dp, Line),
     ) {
         Column(
             modifier = Modifier.padding(22.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
+            horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Box(
                 modifier = Modifier
                     .size(54.dp)
                     .background(Color(0xFF202020), CircleShape),
-                contentAlignment = Alignment.Center
+                contentAlignment = Alignment.Center,
             ) {
-                NeptuneIcon(NeptuneGlyphs.MusicNote, null, size = 26.dp, tint = Paper)
+                NeptuneSymbol(
+                    symbol = NeptuneSymbolType.MusicNote,
+                    contentDescription = "Music",
+                    size = 26.dp,
+                    tint = Paper,
+                    animationEnabled = false,
+                )
             }
             Spacer(Modifier.height(16.dp))
             Text(
                 text = "Nothing here yet",
                 color = Paper,
                 fontSize = 17.sp,
-                fontWeight = FontWeight.Bold
+                fontWeight = FontWeight.Bold,
             )
         }
     }
@@ -337,6 +371,6 @@ private fun SectionHeading(title: String) {
         color = Muted,
         fontSize = 10.sp,
         letterSpacing = 1.6.sp,
-        fontWeight = FontWeight.Bold
+        fontWeight = FontWeight.Bold,
     )
 }
