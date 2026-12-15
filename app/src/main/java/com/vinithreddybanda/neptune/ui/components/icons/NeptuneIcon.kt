@@ -1,6 +1,7 @@
 package com.vinithreddybanda.neptune.ui.components.icons
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.core.spring
@@ -53,6 +54,11 @@ fun NeptuneIconTransition(
         animationSpec = spring(dampingRatio = 0.78f, stiffness = 520f),
         label = "neptune-icon-selection",
     )
+    val animatedTint by animateColorAsState(
+        targetValue = tint,
+        animationSpec = spring(dampingRatio = 0.9f, stiffness = 600f),
+        label = "neptune-icon-tint",
+    )
     AnimatedContent(
         targetState = target,
         modifier = modifier,
@@ -64,7 +70,7 @@ fun NeptuneIconTransition(
         Icon(
             imageVector = image,
             contentDescription = contentDescription,
-            tint = tint,
+            tint = animatedTint,
             modifier = Modifier.size(size).graphicsLayer { scaleX = scale; scaleY = scale },
         )
     }
