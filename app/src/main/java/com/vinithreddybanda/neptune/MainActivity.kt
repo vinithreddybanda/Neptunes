@@ -26,6 +26,9 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import com.vinithreddybanda.neptune.ui.theme.NeptuneTypography
+import com.vinithreddybanda.neptune.ui.components.icons.NeptuneGlyphs
+import com.vinithreddybanda.neptune.ui.components.icons.NeptuneIcon
+import com.vinithreddybanda.neptune.ui.components.icons.NeptuneIconTransition
 import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
@@ -36,6 +39,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -46,10 +50,10 @@ private val Line = Color(0xFF292929)
 private val Muted = Color(0xFF929292)
 private val Paper = Color(0xFFF5F5F5)
 
-private enum class Destination(val label: String, val symbol: String) {
-    Home("Home", "⌂"),
-    Search("Search", "⌕"),
-    Library("Library", "▤")
+private enum class Destination(val label: String, val icon: ImageVector) {
+    Home("Home", NeptuneGlyphs.Home),
+    Search("Search", NeptuneGlyphs.Search),
+    Library("Library", NeptuneGlyphs.Library)
 }
 
 class MainActivity : ComponentActivity() {
@@ -88,10 +92,13 @@ private fun NeptuneApp() {
                         selected = destination == item,
                         onClick = { destination = item },
                         icon = {
-                            Text(
-                                text = item.symbol,
-                                fontSize = 22.sp,
-                                fontWeight = FontWeight.Bold
+                            NeptuneIconTransition(
+                                active = destination == item,
+                                activeImage = item.icon,
+                                inactiveImage = item.icon,
+                                contentDescription = item.label,
+                                size = 24.dp,
+                                tint = if (destination == item) Paper else Muted
                             )
                         },
                         label = {
@@ -177,7 +184,7 @@ private fun HomeContent(onOpenLibrary: () -> Unit) {
                     letterSpacing = 1.8.sp,
                     fontWeight = FontWeight.Bold
                 )
-                Text("♫", color = Paper, fontSize = 22.sp)
+                NeptuneIcon(NeptuneGlyphs.MusicNote, null, size = 22.dp, tint = Paper)
             }
             Spacer(Modifier.height(24.dp))
             Text(
@@ -206,7 +213,7 @@ private fun HomeContent(onOpenLibrary: () -> Unit) {
                         fontWeight = FontWeight.Bold
                     )
                     Spacer(Modifier.width(8.dp))
-                    Text("↗", color = Ink, fontSize = 15.sp)
+                    NeptuneIcon(NeptuneGlyphs.ArrowUpRight, null, size = 16.dp, tint = Ink)
                 }
             }
         }
@@ -271,7 +278,7 @@ private fun SearchContent(
                 .padding(horizontal = 16.dp, vertical = 15.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text("⌕", color = Muted, fontSize = 21.sp)
+            NeptuneIcon(NeptuneGlyphs.Search, null, size = 20.dp, tint = Muted)
             Spacer(Modifier.width(10.dp))
             BasicTextField(
                 value = query,
@@ -317,7 +324,7 @@ private fun LibraryContent() {
                     .background(Color(0xFF202020), CircleShape),
                 contentAlignment = Alignment.Center
             ) {
-                Text("♫", color = Paper, fontSize = 25.sp)
+                NeptuneIcon(NeptuneGlyphs.MusicNote, null, size = 26.dp, tint = Paper)
             }
             Spacer(Modifier.height(16.dp))
             Text(
