@@ -131,14 +131,14 @@ private fun NeptuneApp() {
             Spacer(Modifier.height(34.dp))
 
             when (destination) {
-                Destination.Home -> HomeContent(
+                Destination.HOME -> HomeContent(
                     onOpenLibrary = { destination = Destination.LIBRARY },
                 )
                 Destination.SEARCH -> SearchContent(
                     query = query,
                     onQueryChange = { query = it },
                 )
-                Destination.Library -> LibraryContent()
+                Destination.LIBRARY -> LibraryContent()
             }
         }
     }
@@ -294,7 +294,7 @@ private fun SearchContent(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             NeptuneSymbol(
-                symbol = NeptuneSymbolType.Search,
+                symbol = NeptuneSymbolType.SEARCH,
                 contentDescription = "Search",
                 size = 20.dp,
                 tint = Muted,
@@ -346,7 +346,7 @@ private fun LibraryContent() {
                 contentAlignment = Alignment.Center,
             ) {
                 NeptuneSymbol(
-                    symbol = NeptuneSymbolType.MusicNote,
+                    symbol = NeptuneSymbolType.MUSIC_NOTE,
                     contentDescription = "Music",
                     size = 26.dp,
                     tint = Paper,
