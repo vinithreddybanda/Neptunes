@@ -38,14 +38,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.citypulso.pulsoicon.PulsoIconSpec
-import com.citypulso.pulsoicon.PulsoIcons
-import com.citypulso.pulsoicon.icons.ArrowUpRight
-import com.citypulso.pulsoicon.icons.House
-import com.citypulso.pulsoicon.icons.Library
-import com.citypulso.pulsoicon.icons.MusicNote
-import com.citypulso.pulsoicon.icons.Search
 import com.vinithreddybanda.neptune.ui.components.icons.NeptuneIcon
+import com.vinithreddybanda.neptune.ui.components.icons.NeptuneSymbol
 import com.vinithreddybanda.neptune.ui.theme.NeptuneTypography
 
 private val Ink = Color(0xFF090909)
@@ -54,10 +48,10 @@ private val Line = Color(0xFF292929)
 private val Muted = Color(0xFF929292)
 private val Paper = Color(0xFFF5F5F5)
 
-private enum class Destination(val label: String, val icon: PulsoIconSpec) {
-    Home("Home", PulsoIcons.House),
-    Search("Search", PulsoIcons.Search),
-    Library("Library", PulsoIcons.Library)
+private enum class Destination(val label: String, val icon: NeptuneSymbol) {
+    Home("Home", NeptuneSymbol.Home),
+    Search("Search", NeptuneSymbol.Search),
+    Library("Library", NeptuneSymbol.Library)
 }
 
 class MainActivity : ComponentActivity() {
@@ -106,12 +100,9 @@ private fun NeptuneApp() {
                                 size = 24.dp,
                                 tint = if (selected) Paper else Muted,
                                 selected = selected
-                                play = selected
                             )
                         },
-                        label = {
-                            Text(text = item.label, fontSize = 11.sp)
-                        }
+                        label = { Text(text = item.label, fontSize = 11.sp) }
                     )
                 }
             }
@@ -191,11 +182,10 @@ private fun HomeContent(onOpenLibrary: () -> Unit) {
                     fontWeight = FontWeight.Bold
                 )
                 NeptuneIcon(
-                    icon = PulsoIcons.MusicNote,
+                    icon = NeptuneSymbol.MusicNote,
                     contentDescription = null,
                     size = 22.dp,
-                    tint = Paper,
-                    play = true
+                    tint = Paper
                 )
             }
             Spacer(Modifier.height(20.dp))
@@ -219,11 +209,10 @@ private fun HomeContent(onOpenLibrary: () -> Unit) {
                     )
                     Spacer(Modifier.width(8.dp))
                     NeptuneIcon(
-                        icon = PulsoIcons.ArrowUpRight,
+                        icon = NeptuneSymbol.ArrowUpRight,
                         contentDescription = null,
                         size = 16.dp,
-                        tint = Ink,
-                        play = true
+                        tint = Ink
                     )
                 }
             }
@@ -234,22 +223,13 @@ private fun HomeContent(onOpenLibrary: () -> Unit) {
     SectionHeading(title = "Moods")
     Spacer(Modifier.height(12.dp))
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        MoodTile(
-            modifier = Modifier.weight(1f),
-            title = "Focus"
-        )
-        MoodTile(
-            modifier = Modifier.weight(1f),
-            title = "Unwind"
-        )
+        MoodTile(modifier = Modifier.weight(1f), title = "Focus")
+        MoodTile(modifier = Modifier.weight(1f), title = "Unwind")
     }
 }
 
 @Composable
-private fun MoodTile(
-    modifier: Modifier = Modifier,
-    title: String
-) {
+private fun MoodTile(modifier: Modifier = Modifier, title: String) {
     Surface(
         modifier = modifier.height(112.dp),
         color = Color(0xFF101010),
@@ -266,10 +246,7 @@ private fun MoodTile(
 }
 
 @Composable
-private fun SearchContent(
-    query: String,
-    onQueryChange: (String) -> Unit
-) {
+private fun SearchContent(query: String, onQueryChange: (String) -> Unit) {
     Text(
         text = "Search",
         color = Paper,
@@ -290,7 +267,7 @@ private fun SearchContent(
             verticalAlignment = Alignment.CenterVertically
         ) {
             NeptuneIcon(
-                icon = PulsoIcons.Search,
+                icon = NeptuneSymbol.Search,
                 contentDescription = null,
                 size = 20.dp,
                 tint = Muted
@@ -341,11 +318,10 @@ private fun LibraryContent() {
                 contentAlignment = Alignment.Center
             ) {
                 NeptuneIcon(
-                    icon = PulsoIcons.MusicNote,
+                    icon = NeptuneSymbol.MusicNote,
                     contentDescription = null,
                     size = 26.dp,
-                    tint = Paper,
-                    play = true
+                    tint = Paper
                 )
             }
             Spacer(Modifier.height(16.dp))
