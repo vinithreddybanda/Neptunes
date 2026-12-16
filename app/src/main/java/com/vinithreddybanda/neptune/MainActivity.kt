@@ -105,6 +105,7 @@ private fun NeptuneApp() {
                                 contentDescription = item.label,
                                 size = 24.dp,
                                 tint = if (selected) Paper else Muted,
+                                selected = selected
                                 play = selected
                             )
                         },
