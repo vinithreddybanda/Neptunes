@@ -30,7 +30,5 @@ dependencies {
     implementation("androidx.activity:activity-compose:1.13.0")
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.material3:material3")
-
-    // Individually animated Compose icons; R8 removes icon implementations that are not referenced.
-    implementation("com.citypulso:pulsoicon-compose:6.3.0")
+    implementation("androidx.compose.material:material-icons-extended")
 }
