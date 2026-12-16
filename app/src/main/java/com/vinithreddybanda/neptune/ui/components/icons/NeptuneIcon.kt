@@ -6,7 +6,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.scale
-import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
@@ -68,15 +67,15 @@ private fun createHomeSymbol(): ImageVector =
             lineTo(20.5f, 10.6f)
             moveTo(5.8f, 9.2f)
             lineTo(5.8f, 19.5f)
-            quadraticTo(5.8f, 20.2f, 6.5f, 20.2f)
+            quadTo(5.8f, 20.2f, 6.5f, 20.2f)
             lineTo(17.5f, 20.2f)
-            quadraticTo(18.2f, 20.2f, 18.2f, 19.5f)
+            quadTo(18.2f, 20.2f, 18.2f, 19.5f)
             lineTo(18.2f, 9.2f)
             moveTo(9.5f, 20.2f)
             lineTo(9.5f, 14.2f)
-            quadraticTo(9.5f, 13.4f, 10.3f, 13.4f)
+            quadTo(9.5f, 13.4f, 10.3f, 13.4f)
             lineTo(13.7f, 13.4f)
-            quadraticTo(14.5f, 13.4f, 14.5f, 14.2f)
+            quadTo(14.5f, 13.4f, 14.5f, 14.2f)
             lineTo(14.5f, 20.2f)
         }
     }.build()
@@ -89,7 +88,11 @@ private fun createSearchSymbol(): ImageVector =
             strokeLineCap = StrokeCap.Round,
             strokeLineJoin = StrokeJoin.Round
         ) {
-            addOval(Rect(4.2f, 4.2f, 17.4f, 17.4f))
+            moveTo(10.8f, 4.2f)
+            quadTo(17.4f, 4.2f, 17.4f, 10.8f)
+            quadTo(17.4f, 17.4f, 10.8f, 17.4f)
+            quadTo(4.2f, 17.4f, 4.2f, 10.8f)
+            quadTo(4.2f, 4.2f, 10.8f, 4.2f)
             moveTo(15.7f, 15.7f)
             lineTo(21f, 21f)
         }
@@ -104,13 +107,13 @@ private fun createLibrarySymbol(): ImageVector =
             strokeLineJoin = StrokeJoin.Round
         ) {
             moveTo(4.2f, 5.2f)
-            quadraticTo(4.2f, 4.2f, 5.2f, 4.2f)
+            quadTo(4.2f, 4.2f, 5.2f, 4.2f)
             lineTo(18.8f, 4.2f)
-            quadraticTo(19.8f, 4.2f, 19.8f, 5.2f)
+            quadTo(19.8f, 4.2f, 19.8f, 5.2f)
             lineTo(19.8f, 18.8f)
-            quadraticTo(19.8f, 19.8f, 18.8f, 19.8f)
+            quadTo(19.8f, 19.8f, 18.8f, 19.8f)
             lineTo(5.2f, 19.8f)
-            quadraticTo(4.2f, 19.8f, 4.2f, 18.8f)
+            quadTo(4.2f, 19.8f, 4.2f, 18.8f)
             close()
             moveTo(8f, 8.2f)
             lineTo(16f, 8.2f)
@@ -132,10 +135,10 @@ private fun createMusicNoteSymbol(): ImageVector =
         ) {
             moveTo(14.2f, 3.4f)
             lineTo(14.2f, 15.2f)
-            cubicTo(13.1f, 14.4f, 11.4f, 14.4f, 10.1f, 15.2f)
-            cubicTo(8.5f, 16.1f, 8f, 17.8f, 8.9f, 18.9f)
-            cubicTo(9.8f, 20f, 11.7f, 20.1f, 13.3f, 19.2f)
-            cubicTo(14.5f, 18.5f, 15.2f, 17.4f, 15.2f, 16.2f)
+            curveTo(13.1f, 14.4f, 11.4f, 14.4f, 10.1f, 15.2f)
+            curveTo(8.5f, 16.1f, 8f, 17.8f, 8.9f, 18.9f)
+            curveTo(9.8f, 20f, 11.7f, 20.1f, 13.3f, 19.2f)
+            curveTo(14.5f, 18.5f, 15.2f, 17.4f, 15.2f, 16.2f)
             lineTo(15.2f, 7.2f)
             lineTo(19.2f, 6.2f)
             lineTo(19.2f, 3.4f)
