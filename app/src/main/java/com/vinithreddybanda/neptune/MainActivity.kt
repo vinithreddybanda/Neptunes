@@ -21,13 +21,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -42,6 +38,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.vinithreddybanda.neptune.ui.components.icons.NeptuneIcon
 import com.vinithreddybanda.neptune.ui.components.icons.NeptuneSymbol
+import com.vinithreddybanda.neptune.ui.components.navigation.NeptuneCapsuleNavigation
+import com.vinithreddybanda.neptune.ui.components.navigation.NeptuneNavigationItem
 import com.vinithreddybanda.neptune.ui.theme.NeptuneTypography
 
 private val Ink = Color(0xFF090909)
@@ -86,45 +84,20 @@ private fun NeptuneApp() {
     Scaffold(
         containerColor = Ink,
         bottomBar = {
-            Surface(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 24.dp, vertical = 10.dp),
-                color = Color(0xFF1C1C1E),
-                contentColor = Paper,
-                shape = CircleShape,
-                border = BorderStroke(1.dp, Line),
-                shadowElevation = 10.dp,
-                tonalElevation = 0.dp
-            ) {
-                NavigationBar(
-                    modifier = Modifier.height(64.dp),
-                    containerColor = Color.Transparent,
-                    contentColor = Paper,
-                    tonalElevation = 0.dp,
-                    windowInsets = WindowInsets(0, 0, 0, 0)
-                ) {
-                    Destination.entries.forEach { item ->
-                        val selected = destination == item
-                        NavigationBarItem(
-                            selected = selected,
-                            onClick = { destination = item },
-                            icon = {
-                                NeptuneIcon(
-                                    icon = item.icon,
-                                    contentDescription = item.label,
-                                    size = 24.dp,
-                                    tint = if (selected) Paper else Muted
-                                )
-                            },
-                            alwaysShowLabel = false,
-                            colors = NavigationBarItemDefaults.colors(
-                                indicatorColor = Color(0xFF38383A)
-                            )
-                        )
-                    }
-                }
-            }
+            NeptuneCapsuleNavigation(
+                items = Destination.entries.map { item ->
+                    NeptuneNavigationItem(
+                        id = item.name,
+                        symbol = item.icon,
+                        contentDescription = item.label
+                    )
+                },
+                selectedId = destination.name,
+                onItemSelected = { selectedId ->
+                    destination = Destination.valueOf(selectedId)
+                },
+                modifier = Modifier.padding(bottom = 8.dp)
+            )
         }
     ) { innerPadding ->
         Column(
