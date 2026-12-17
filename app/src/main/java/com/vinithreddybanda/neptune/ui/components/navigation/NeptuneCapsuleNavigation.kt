@@ -62,14 +62,14 @@ fun NeptuneCapsuleNavigation(
             tonalElevation = 0.dp
         ) {
             Row(
-                modifier = Modifier.padding(horizontal = 6.dp, vertical = 6.dp),
-                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 items.forEach { item ->
                     val selected = item.id == selectedId
                     val indicatorWidth by animateDpAsState(
-                        targetValue = if (selected) 38.dp else 0.dp,
+                        targetValue = if (selected) 44.dp else 0.dp,
                         animationSpec = spring(
                             dampingRatio = 0.82f,
                             stiffness = Spring.StiffnessMedium
@@ -86,7 +86,7 @@ fun NeptuneCapsuleNavigation(
                     )
                     Box(
                         modifier = Modifier
-                            .size(width = 46.dp, height = 44.dp)
+                            .size(width = 56.dp, height = 48.dp)
                             .clickable(
                                 interactionSource = remember { MutableInteractionSource() },
                                 indication = null,
@@ -97,13 +97,13 @@ fun NeptuneCapsuleNavigation(
                     ) {
                         Box(
                             modifier = Modifier
-                                .size(width = indicatorWidth, height = 30.dp)
+                                .size(width = indicatorWidth, height = 34.dp)
                                 .background(indicatorColorAnimated, CircleShape)
                         )
                         NeptuneIcon(
                             icon = item.symbol,
                             contentDescription = item.contentDescription,
-                            size = 22.dp,
+                            size = 23.dp,
                             tint = if (selected) selectedIconTint else unselectedIconTint
                         )
                     }

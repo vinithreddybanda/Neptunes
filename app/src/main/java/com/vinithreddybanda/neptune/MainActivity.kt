@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
@@ -81,30 +82,14 @@ private fun NeptuneApp() {
     var destination by remember { mutableStateOf(Destination.Home) }
     var query by remember { mutableStateOf("") }
 
-    Scaffold(
-        containerColor = Ink,
-        bottomBar = {
-            NeptuneCapsuleNavigation(
-                items = Destination.entries.map { item ->
-                    NeptuneNavigationItem(
-                        id = item.name,
-                        symbol = item.icon,
-                        contentDescription = item.label
-                    )
-                },
-                selectedId = destination.name,
-                onItemSelected = { selectedId ->
-                    destination = Destination.valueOf(selectedId)
-                },
-                modifier = Modifier.padding(bottom = 8.dp)
-            )
-        }
-    ) { innerPadding ->
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Ink)
+    ) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .background(Ink)
-                .padding(innerPadding)
                 .padding(horizontal = 22.dp)
         ) {
             Spacer(Modifier.height(22.dp))
@@ -122,6 +107,24 @@ private fun NeptuneApp() {
                 Destination.Library -> LibraryContent()
             }
         }
+
+        NeptuneCapsuleNavigation(
+            items = Destination.entries.map { item ->
+                NeptuneNavigationItem(
+                    id = item.name,
+                    symbol = item.icon,
+                    contentDescription = item.label
+                )
+            },
+            selectedId = destination.name,
+            onItemSelected = { selectedId ->
+                destination = Destination.valueOf(selectedId)
+            },
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .navigationBarsPadding()
+                .padding(bottom = 14.dp)
+        )
     }
 }
 
