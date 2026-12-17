@@ -23,9 +23,11 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -35,43 +37,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Outline
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.unit.LayoutDirection
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.vinithreddybanda.neptune.ui.components.icons.NeptuneIcon
 import com.vinithreddybanda.neptune.ui.components.icons.NeptuneSymbol
 import com.vinithreddybanda.neptune.ui.theme.NeptuneTypography
-
-private class DockShape : Shape {
-    override fun createOutline(
-        size: Size,
-        layoutDirection: LayoutDirection,
-        density: androidx.compose.ui.unit.Density
-    ): Outline {
-        val corner = with(density) { 28.dp.toPx() }
-        val centerLift = with(density) { 10.dp.toPx() }
-        val path = Path().apply {
-            moveTo(0f, corner)
-            quadraticTo(0f, 0f, corner, 0f)
-            lineTo(size.width - corner, 0f)
-            quadraticTo(size.width, 0f, size.width, corner)
-            lineTo(size.width, size.height)
-            cubicTo(
-                size.width * 0.72f, size.height - centerLift,
-                size.width * 0.28f, size.height - centerLift,
-                0f, size.height
-            )
-            close()
-        }
-        return Outline.Generic(path)
-    }
-}
-
 
 private val Ink = Color(0xFF090909)
 private val Panel = Color(0xFF141414)
@@ -116,17 +87,22 @@ private fun NeptuneApp() {
         containerColor = Ink,
         bottomBar = {
             Surface(
-                modifier = Modifier.fillMaxWidth(),
-                color = Color(0xFF101010),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 24.dp, vertical = 10.dp),
+                color = Color(0xFF1C1C1E),
                 contentColor = Paper,
-                shape = DockShape(),
-                shadowElevation = 12.dp,
+                shape = CircleShape,
+                border = BorderStroke(1.dp, Line),
+                shadowElevation = 10.dp,
                 tonalElevation = 0.dp
             ) {
                 NavigationBar(
+                    modifier = Modifier.height(64.dp),
                     containerColor = Color.Transparent,
                     contentColor = Paper,
-                    tonalElevation = 0.dp
+                    tonalElevation = 0.dp,
+                    windowInsets = WindowInsets(0, 0, 0, 0)
                 ) {
                     Destination.entries.forEach { item ->
                         val selected = destination == item
@@ -141,7 +117,10 @@ private fun NeptuneApp() {
                                     tint = if (selected) Paper else Muted
                                 )
                             },
-                            label = { Text(text = item.label, fontSize = 11.sp) }
+                            alwaysShowLabel = false,
+                            colors = NavigationBarItemDefaults.colors(
+                                indicatorColor = Color(0xFF38383A)
+                            )
                         )
                     }
                 }
