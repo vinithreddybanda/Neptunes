@@ -10,6 +10,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -51,7 +52,7 @@ fun NeptuneCapsuleNavigation(
     if (items.isEmpty()) return
 
     Box(
-        modifier = modifier,
+        modifier = modifier.fillMaxWidth(),
         contentAlignment = Alignment.Center
     ) {
         Surface(
@@ -61,14 +62,14 @@ fun NeptuneCapsuleNavigation(
             tonalElevation = 0.dp
         ) {
             Row(
-                modifier = Modifier.padding(horizontal = 6.dp, vertical = 5.dp),
+                modifier = Modifier.padding(horizontal = 6.dp, vertical = 6.dp),
                 horizontalArrangement = Arrangement.spacedBy(2.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 items.forEach { item ->
                     val selected = item.id == selectedId
                     val indicatorWidth by animateDpAsState(
-                        targetValue = if (selected) 36.dp else 0.dp,
+                        targetValue = if (selected) 38.dp else 0.dp,
                         animationSpec = spring(
                             dampingRatio = 0.82f,
                             stiffness = Spring.StiffnessMedium
@@ -85,7 +86,7 @@ fun NeptuneCapsuleNavigation(
                     )
                     Box(
                         modifier = Modifier
-                            .size(width = 44.dp, height = 42.dp)
+                            .size(width = 46.dp, height = 44.dp)
                             .clickable(
                                 interactionSource = remember { MutableInteractionSource() },
                                 indication = null,
@@ -96,7 +97,7 @@ fun NeptuneCapsuleNavigation(
                     ) {
                         Box(
                             modifier = Modifier
-                                .size(width = indicatorWidth, height = 28.dp)
+                                .size(width = indicatorWidth, height = 30.dp)
                                 .background(indicatorColorAnimated, CircleShape)
                         )
                         NeptuneIcon(
