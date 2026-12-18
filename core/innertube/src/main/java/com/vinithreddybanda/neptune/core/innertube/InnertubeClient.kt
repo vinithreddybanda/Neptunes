@@ -4,6 +4,7 @@ import io.ktor.client.HttpClient
 import io.ktor.client.engine.okhttp.OkHttp
 import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.request.header
+import io.ktor.client.request.parameter
 import io.ktor.client.request.post
 import io.ktor.client.request.setBody
 import io.ktor.client.statement.bodyAsText
@@ -15,14 +16,15 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
 data class InnertubeConfiguration(
-    val apiKey: String,
+    val apiKey: String? = null,
     val clientName: String = "WEB_REMIX",
+    val clientId: String = "67",
     val clientVersion: String,
+    val userAgent: String = "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:140.0) Gecko/20100101 Firefox/140.0",
     val hl: String = "en",
     val gl: String = "US"
 ) {
     init {
-        require(apiKey.isNotBlank())
         require(clientVersion.isNotBlank())
     }
 }
@@ -65,21 +67,31 @@ class InnertubeClient(
         })
     }
 
-    suspend fun player(videoId: String): JsonObject {
+    suspend fun player(videoId: String, signatureTimestamp: Int? = null): JsonObject {
         require(videoId.isNotBlank())
         return execute("player", buildJsonObject {
             put("videoId", videoId)
             put("context", context())
+            if (signatureTimestamp != null) {
+                put("playbackContext", buildJsonObject {
+                    put("contentPlaybackContext", buildJsonObject {
+                        put("signatureTimestamp", signatureTimestamp)
+                    })
+                })
+            }
         })
     }
 
     private suspend fun execute(endpoint: String, payload: JsonObject): JsonObject {
-        val response = httpClient.post(
-            "https://music.youtube.com/youtubei/v1/$endpoint?key=${configuration.apiKey}&prettyPrint=false"
-        ) {
+        val response = httpClient.post("https://music.youtube.com/youtubei/v1/$endpoint") {
+            parameter("prettyPrint", false)
+            configuration.apiKey?.takeIf(String::isNotBlank)?.let { parameter("key", it) }
             contentType(ContentType.Application.Json)
             header("Origin", "https://music.youtube.com")
             header("Referer", "https://music.youtube.com/")
+            header("X-YouTube-Client-Name", configuration.clientId)
+            header("X-YouTube-Client-Version", configuration.clientVersion)
+            header("User-Agent", configuration.userAgent)
             setBody(payload.toString())
         }
         val body = response.bodyAsText()
