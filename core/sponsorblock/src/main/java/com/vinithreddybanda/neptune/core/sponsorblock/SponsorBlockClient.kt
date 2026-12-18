@@ -10,6 +10,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import java.security.MessageDigest
 
 enum class SponsorCategory(val apiValue: String) {
     Sponsor("sponsor"),
@@ -27,6 +28,7 @@ data class SkipSegment(
     val category: SponsorCategory
 )
 
+/** Uses the API's four-character hash-prefix lookup instead of disclosing raw video IDs. */
 class SponsorBlockClient(
     private val httpClient: HttpClient = HttpClient(OkHttp) {
         install(HttpTimeout) {
@@ -51,16 +53,28 @@ class SponsorBlockClient(
         require(videoId.isNotBlank())
         if (categories.isEmpty()) return emptyList()
 
-        val response = httpClient.get("https://sponsor.ajay.app/api/skipSegments") {
-            parameter("videoID", videoId)
-            parameter("categories", categories.joinToString(prefix = "[", postfix = "]") { "\"${it.apiValue}\"" })
+        val hashPrefix = MessageDigest.getInstance("SHA-256")
+            .digest(videoId.toByteArray(Charsets.UTF_8))
+            .joinToString("") { "%02x".format(it) }
+            .take(4)
+
+        val response = httpClient.get("https://sponsor.ajay.app/api/skipSegments/$hashPrefix") {
+            parameter(
+                "categories",
+                categories.joinToString(prefix = "[", postfix = "]") { "\"$it.apiValue\"" }
+            )
         }
         if (response.status.value == 404) return emptyList()
         check(response.status.value in 200..299) {
             "SponsorBlock request failed with HTTP ${response.status.value}"
         }
 
-        return json.parseToJsonElement(response.bodyAsText()).jsonArray.mapNotNull { value ->
+        val matchingVideo = json.parseToJsonElement(response.bodyAsText()).jsonArray
+            .firstOrNull { item ->
+                item.jsonObject["videoID"]?.jsonPrimitive?.content == videoId
+            }?.jsonObject ?: return emptyList()
+
+        return matchingVideo["segments"]?.jsonArray.orEmpty().mapNotNull { value ->
             val item = value.jsonObject
             val categoryName = item["category"]?.jsonPrimitive?.content ?: return@mapNotNull null
             val category = categories.firstOrNull { it.apiValue == categoryName }

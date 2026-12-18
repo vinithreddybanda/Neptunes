@@ -5,6 +5,7 @@ import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Upsert
+import androidx.room.Transaction
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -32,6 +33,12 @@ interface TrackDao {
 
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insertEvent(event: ListeningEventEntity)
+
+    @Transaction
+    suspend fun recordPlayback(id: String, playedAt: Long, event: ListeningEventEntity) {
+        recordPlay(id, playedAt)
+        insertEvent(event)
+    }
 
     @Query("SELECT * FROM listening_events WHERE trackId = :id ORDER BY playedAtEpochMs DESC LIMIT :limit")
     suspend fun eventsForTrack(id: String, limit: Int): List<ListeningEventEntity>

@@ -14,8 +14,9 @@ class ListeningHistoryRepository(
         completed: Boolean
     ) {
         val now = clock()
-        dao.recordPlay(canonicalTrackId, now)
-        dao.insertEvent(
+        dao.recordPlayback(
+            canonicalTrackId,
+            now,
             ListeningEventEntity(
                 trackId = canonicalTrackId,
                 playedAtEpochMs = now,
