@@ -14,6 +14,7 @@ import org.schabi.newpipe.extractor.exceptions.ParsingException
 import org.schabi.newpipe.extractor.exceptions.ReCaptchaException
 import org.schabi.newpipe.extractor.services.youtube.YoutubeJavaScriptPlayerManager
 import java.io.IOException
+import java.util.concurrent.TimeUnit
 
 /**
  * Adapted from the GPL-3.0 InnerTube/NewPipe bridge in AsterTune.
@@ -31,7 +32,11 @@ private object NewPipeRuntime {
 }
 
 private class NeptuneNewPipeDownloader : Downloader() {
-    private val client = OkHttpClient.Builder().build()
+    private val client = OkHttpClient.Builder()
+        .callTimeout(15, TimeUnit.SECONDS)
+        .connectTimeout(8, TimeUnit.SECONDS)
+        .readTimeout(15, TimeUnit.SECONDS)
+        .build()
 
     @Throws(IOException::class, ReCaptchaException::class)
     override fun execute(request: Request): Response {
@@ -65,9 +70,9 @@ private class NeptuneNewPipeDownloader : Downloader() {
 }
 
 class NewPipeStreamUrlResolver {
-    fun signatureTimestamp(videoId: String): Int? {
+    suspend fun signatureTimestamp(videoId: String): Int? = withContext(Dispatchers.IO) {
         NewPipeRuntime.ensureInitialized()
-        return runCatching {
+        runCatching {
             YoutubeJavaScriptPlayerManager.getSignatureTimestamp(videoId)
         }.getOrNull()
     }

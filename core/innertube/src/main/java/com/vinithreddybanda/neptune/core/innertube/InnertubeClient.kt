@@ -19,7 +19,7 @@ data class InnertubeConfiguration(
     val apiKey: String? = null,
     val clientName: String = "WEB_REMIX",
     val clientId: String = "67",
-    val clientVersion: String,
+    val clientVersion: String = "1.20260114.03.00",
     val userAgent: String = "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:140.0) Gecko/20100101 Firefox/140.0",
     val hl: String = "en",
     val gl: String = "US"
