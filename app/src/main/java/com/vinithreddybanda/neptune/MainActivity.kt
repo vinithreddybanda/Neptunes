@@ -674,7 +674,6 @@ private fun FullPlayer(
             Spacer(Modifier.weight(1f))
             Text("NOW PLAYING", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
             Spacer(Modifier.weight(1f))
-            PlayerIconButton(NeptuneSymbol.More, "More options") {}
         }
         Spacer(Modifier.weight(0.4f))
         Artwork(state.artwork, Modifier.fillMaxWidth().weight(4f), state.title, large = true)
@@ -684,7 +683,6 @@ private fun FullPlayer(
                 Text(state.title.ifBlank { "Nothing playing" }, color = Paper, fontSize = 22.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                 Text(state.artist, color = Muted, fontSize = 14.sp, modifier = Modifier.padding(top = 5.dp), maxLines = 1)
             }
-            PlayerIconButton(NeptuneSymbol.Heart, "Like track") {}
         }
         Spacer(Modifier.height(24.dp))
         Slider(
@@ -700,7 +698,6 @@ private fun FullPlayer(
         }
         Spacer(Modifier.height(22.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
-            PlayerIconButton(NeptuneSymbol.Shuffle, "Shuffle") {}
             PlayerIconButton(NeptuneSymbol.Previous, "Previous", onPrevious, 28.dp)
             Surface(
                 modifier = Modifier.size(66.dp).clickable(onClick = onPlayPause),
@@ -712,7 +709,6 @@ private fun FullPlayer(
                 }
             }
             PlayerIconButton(NeptuneSymbol.Next, "Next", onNext, 28.dp)
-            PlayerIconButton(NeptuneSymbol.Queue, "Queue") {}
         }
         Spacer(Modifier.weight(0.8f))
         Text("NEPTUNES", color = Color(0xFF555555), fontSize = 9.sp, letterSpacing = 2.sp, modifier = Modifier.padding(bottom = 22.dp))
@@ -801,8 +797,10 @@ private fun EmptyState(title: String, detail: String, onRetry: (() -> Unit)? = n
     ) {
         Text(title, color = Paper, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
         Text(detail, color = Muted, fontSize = 11.sp)
-        Button(onClick = onRetry, colors = ButtonDefaults.buttonColors(containerColor = Elevated, contentColor = Paper)) {
-            Text("Retry", fontSize = 12.sp)
+        if (onRetry != null) {
+            Button(onClick = onRetry, colors = ButtonDefaults.buttonColors(containerColor = Elevated, contentColor = Paper)) {
+                Text("Retry", fontSize = 12.sp)
+            }
         }
     }
 }
