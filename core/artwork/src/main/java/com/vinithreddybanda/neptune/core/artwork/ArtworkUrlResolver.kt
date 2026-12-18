@@ -98,18 +98,22 @@ object ArtworkUrlResolver {
 
         val cleanBase = base.replace(googleSizeSuffix, "")
         val sizes = listOf(1600, 1200, 960, 720, 512)
+        val maxDimension = maxOf(width, height).coerceAtLeast(1)
         return sizes.map { size ->
-            val w = minOf(size, width.coerceAtLeast(1))
-            val h = minOf(size, height.coerceAtLeast(1))
+            val scale = minOf(1f, size.toFloat() / maxDimension)
+            val w = (width.coerceAtLeast(1) * scale).toInt().coerceAtLeast(1)
+            val h = (height.coerceAtLeast(1) * scale).toInt().coerceAtLeast(1)
             "$cleanBase=w${w}-h${h}-l90-rj" + query?.let { "?$it" }.orEmpty()
         } + url
     }
 
     private fun appleMusicCandidates(url: String, width: Int, height: Int): List<String> {
         if (!appleArtworkTemplate.containsMatchIn(url)) return listOf(url)
+        val maxDimension = maxOf(width, height).coerceAtLeast(1)
         return listOf(1600, 1200, 1000, 800, 500).map { size ->
-            val w = minOf(size, width.coerceAtLeast(1))
-            val h = minOf(size, height.coerceAtLeast(1))
+            val scale = minOf(1f, size.toFloat() / maxDimension)
+            val w = (width.coerceAtLeast(1) * scale).toInt().coerceAtLeast(1)
+            val h = (height.coerceAtLeast(1) * scale).toInt().coerceAtLeast(1)
             url.replace("{w}x{h}", "${w}x${h}")
         } + url.replace("{w}", width.toString()).replace("{h}", height.toString())
     }
