@@ -99,6 +99,7 @@ class YouTubeMusicRepository(private val client: InnertubeClient) {
                 ?: sequenceOf("text", "title", "label").mapNotNull { this[it]?.displayTextDeep() }.firstOrNull()
         }
         is JsonArray -> mapNotNull { it.displayTextDeep() }.joinToString(" ").takeIf(String::isNotBlank)
+        else -> null
     }
 
     private fun JsonElement.largestThumbnailUrl(): String? {
