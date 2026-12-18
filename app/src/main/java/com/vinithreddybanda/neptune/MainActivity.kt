@@ -66,6 +66,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
@@ -334,7 +335,7 @@ private fun NeptuneMusicApp() {
 private fun MediaController.toPlaybackUiState(): PlaybackUiState {
     val item = currentMediaItem ?: return PlaybackUiState()
     val metadata = item.mediaMetadata
-    val duration = duration.takeIf { it > 0L && it != Player.TIME_UNSET } ?: 0L
+    val duration = duration.takeIf { it > 0L && it != C.TIME_UNSET } ?: 0L
     return PlaybackUiState(
         title = metadata.title?.toString().orEmpty(),
         artist = metadata.artist?.toString().orEmpty(),
@@ -648,6 +649,10 @@ private fun FullPlayer(
     onSeek: (Long) -> Unit
 ) {
     var dragPosition by remember(state.title) { mutableFloatStateOf(state.positionMs.toFloat()) }
+    var isDragging by remember(state.title) { mutableStateOf(false) }
+    LaunchedEffect(state.positionMs) {
+        if (!isDragging) dragPosition = state.positionMs.toFloat()
+    }
     val duration = state.durationMs.coerceAtLeast(1L)
     Column(
         Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF252A33), Ink, Ink))).padding(horizontal = 24.dp),
@@ -672,9 +677,9 @@ private fun FullPlayer(
         }
         Spacer(Modifier.height(24.dp))
         Slider(
-            value = state.positionMs.coerceIn(0L, duration).toFloat(),
-            onValueChange = { dragPosition = it },
-            onValueChangeFinished = { onSeek(dragPosition.toLong()) },
+            value = dragPosition.coerceIn(0f, duration.toFloat()),
+            onValueChange = { isDragging = true; dragPosition = it },
+            onValueChangeFinished = { isDragging = false; onSeek(dragPosition.toLong()) },
             valueRange = 0f..duration.toFloat(),
             modifier = Modifier.fillMaxWidth()
         )
