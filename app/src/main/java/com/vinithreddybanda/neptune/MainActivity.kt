@@ -2,6 +2,9 @@ package com.vinithreddybanda.neptune
 
 import android.net.Uri
 import android.os.Bundle
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -111,6 +114,7 @@ private data class PlaybackUiState(
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        enableImmersiveMode()
         setContent {
             MaterialTheme(
                 typography = NeptuneTypography,
@@ -126,6 +130,19 @@ class MainActivity : ComponentActivity() {
             ) {
                 NeptuneMusicApp()
             }
+        }
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) enableImmersiveMode()
+    }
+
+    private fun enableImmersiveMode() {
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        WindowInsetsControllerCompat(window, window.decorView).apply {
+            systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            hide(WindowInsetsCompat.Type.statusBars())
         }
     }
 }
@@ -222,7 +239,10 @@ private fun NeptuneMusicApp() {
                 destination = destination,
                 onAccountClick = { errorMessage = "YouTube Music account linking needs a configured Google OAuth client. Anonymous browsing and playback remain available." }
             )
-            NeptunePageTransition(targetState = destination) { page ->
+            NeptunePageTransition(
+                targetState = destination,
+                modifier = Modifier.weight(1f)
+            ) { page ->
                 when (page) {
                     Destination.Home -> HomeScreen(
                         tracks = homeTracks,
@@ -732,7 +752,7 @@ private fun FullPlayer(
             PlayerIconButton(NeptuneSymbol.Next, "Next", onNext, 28.dp)
         }
         Spacer(Modifier.weight(0.8f))
-        Text("NEPTUNES", color = Color(0xFF555555), fontSize = 9.sp, letterSpacing = 2.sp, modifier = Modifier.padding(bottom = 22.dp))
+        Text("NEPTUNES", color = Color(0xFF555555), fontSize = 9.sp, letterSpacing = 2.sp, modifier = Modifier.padding(bottom = 22.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()))
     }
 }
 
