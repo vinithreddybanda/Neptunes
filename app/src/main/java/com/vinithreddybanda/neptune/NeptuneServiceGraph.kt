@@ -10,6 +10,7 @@ import com.vinithreddybanda.neptune.core.dedup.SongLinkResolver
 import com.vinithreddybanda.neptune.core.innertube.InnertubeClient
 import com.vinithreddybanda.neptune.core.innertube.InnertubeConfiguration
 import com.vinithreddybanda.neptune.core.innertube.YouTubeStreamResolver
+import com.vinithreddybanda.neptune.core.innertube.YouTubeMusicRepository
 import com.vinithreddybanda.neptune.core.lyrics.BetterLyricsClient
 import com.vinithreddybanda.neptune.core.lyrics.LrcLibClient
 import com.vinithreddybanda.neptune.core.lyrics.LyricsRepository
@@ -29,6 +30,10 @@ class NeptuneServiceGraph(context: Context) {
 
     val innertubeClient: InnertubeClient by lazy {
         InnertubeClient(InnertubeConfiguration())
+    }
+
+    val musicRepository: YouTubeMusicRepository by lazy {
+        YouTubeMusicRepository(innertubeClient)
     }
 
     val streamResolver: YouTubeStreamResolver by lazy {

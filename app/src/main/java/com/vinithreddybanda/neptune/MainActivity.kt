@@ -81,8 +81,9 @@ import com.vinithreddybanda.neptune.ui.components.icons.NeptuneSymbol
 import com.vinithreddybanda.neptune.ui.components.navigation.NeptuneCapsuleNavigation
 import com.vinithreddybanda.neptune.ui.components.navigation.NeptuneNavigationItem
 import com.vinithreddybanda.neptune.ui.theme.NeptuneTypography
-import com.google.common.util.concurrent.ListenableFuture
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -138,7 +139,7 @@ class MainActivity : ComponentActivity() {
 private fun NeptuneMusicApp() {
     val context = LocalContext.current
     val application = context.applicationContext as NeptuneApplication
-    val graph = remember { application.serviceGraph }
+    val graph = remember { application.services }
     val connection = remember { graph.connectPlayback() }
     var controller by remember { mutableStateOf<MediaController?>(null) }
     var destination by remember { mutableStateOf(Destination.Home) }
@@ -153,7 +154,7 @@ private fun NeptuneMusicApp() {
     val scope = rememberCoroutineScope()
 
     DisposableEffect(connection) {
-        val future: ListenableFuture<MediaController> = connection.controllerFuture
+        val future = connection.controllerFuture
         future.addListener(
             {
                 runCatching { future.get() }
@@ -359,25 +360,28 @@ private fun playTrack(
     }
     scope.launch {
         runCatching {
-            val stream = withContext(Dispatchers.IO) { graph.streamResolver.resolve(track.videoId) }
-            val queue = (source.ifEmpty { listOf(track) }).distinctBy { it.videoId }
-            val startIndex = queue.indexOfFirst { it.videoId == track.videoId }.coerceAtLeast(0)
-            val items = queue.map { candidate ->
-                if (candidate.videoId == track.videoId) {
-                    MediaItem.Builder()
-                        .setMediaId(candidate.videoId)
-                        .setUri(Uri.parse(stream.url))
-                        .setMediaMetadata(candidate.toMediaMetadata())
-                        .build()
-                } else {
-                    MediaItem.Builder()
-                        .setMediaId(candidate.videoId)
-                        .setMediaMetadata(candidate.toMediaMetadata())
-                        .build()
+            val queue = source.distinctBy { it.videoId }
+            val selectedIndex = queue.indexOfFirst { it.videoId == track.videoId }
+            val ordered = (if (selectedIndex >= 0) queue.drop(selectedIndex) else listOf(track))
+                .take(6)
+                .ifEmpty { listOf(track) }
+            val resolvedItems = ordered.map { candidate ->
+                scope.async(Dispatchers.IO) {
+                    runCatching {
+                        val stream = graph.streamResolver.resolve(candidate.videoId)
+                        MediaItem.Builder()
+                            .setMediaId(candidate.videoId)
+                            .setUri(Uri.parse(stream.url))
+                            .setMediaMetadata(candidate.toMediaMetadata())
+                            .build()
+                    }.getOrNull()
                 }
+            }.awaitAll().filterNotNull()
+            require(resolvedItems.isNotEmpty() && resolvedItems.first().mediaId == track.videoId) {
+                "The selected track could not be resolved."
             }
             withContext(Dispatchers.Main) {
-                PlaybackQueueController(active).replace(items, startIndex, autoplay = true)
+                PlaybackQueueController(active).replace(resolvedItems, 0, autoplay = true)
             }
             withContext(Dispatchers.IO) {
                 graph.database.trackDao().upsert(track.toEntity())
@@ -387,7 +391,6 @@ private fun playTrack(
         }
     }
 }
-
 private fun YouTubeTrack.toMediaMetadata(): MediaMetadata =
     MediaMetadata.Builder()
         .setTitle(title)
