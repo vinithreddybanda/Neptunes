@@ -16,18 +16,8 @@ import org.schabi.newpipe.extractor.services.youtube.YoutubeJavaScriptPlayerMana
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 
-/**
- * Adapted from the GPL-3.0 InnerTube/NewPipe bridge in AsterTune.
- * Upstream: https://github.com/yuuichi-s/AsterTune/tree/dev/innertube
- *
- * NewPipe's JavaScript player manager handles signature and n-parameter
- * deobfuscation. Blocking extractor work is isolated on Dispatchers.IO.
- */
 private object NewPipeRuntime {
-    init {
-        NewPipe.init(NeptuneNewPipeDownloader())
-    }
-
+    init { NewPipe.init(NeptuneNewPipeDownloader()) }
     fun ensureInitialized() = Unit
 }
 
@@ -43,61 +33,70 @@ private class NeptuneNewPipeDownloader : Downloader() {
         val builder = okhttp3.Request.Builder()
             .method(request.httpMethod(), request.dataToSend()?.toRequestBody())
             .url(request.url())
-            .addHeader(
-                "User-Agent",
-                "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:140.0) Gecko/20100101 Firefox/140.0"
-            )
-
+            .addHeader("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:140.0) Gecko/20100101 Firefox/140.0")
         request.headers().forEach { (name, values) ->
             builder.removeHeader(name)
             values.forEach { value -> builder.addHeader(name, value) }
         }
-
         val response = client.newCall(builder.build()).execute()
         response.use {
-            if (it.code == 429) {
-                throw ReCaptchaException("Rate limited by upstream extractor", request.url())
-            }
-            return Response(
-                it.code,
-                it.message,
-                it.headers.toMultimap(),
-                it.body.string(),
-                it.request.url.toString()
-            )
+            if (it.code == 429) throw ReCaptchaException("Rate limited by upstream extractor", request.url())
+            return Response(it.code, it.message, it.headers.toMultimap(), it.body.string(), it.request.url.toString())
         }
     }
 }
 
+/** Applies YouTube signature and n-parameter transforms without hiding failures. */
 class NewPipeStreamUrlResolver {
     suspend fun signatureTimestamp(videoId: String): Int? = withContext(Dispatchers.IO) {
         NewPipeRuntime.ensureInitialized()
-        runCatching {
-            YoutubeJavaScriptPlayerManager.getSignatureTimestamp(videoId)
-        }.getOrNull()
+        runCatching { YoutubeJavaScriptPlayerManager.getSignatureTimestamp(videoId) }.getOrNull()
     }
 
-    suspend fun resolve(
-        videoId: String,
-        directUrl: String?,
-        signatureCipher: String?
-    ): String? = withContext(Dispatchers.IO) {
-        NewPipeRuntime.ensureInitialized()
-        runCatching {
-            val unsignedUrl = directUrl ?: signatureCipher?.let { cipher ->
-                val parameters = parseQueryString(cipher)
-                val signature = parameters["s"]
-                    ?: throw ParsingException("Cipher response has no signature.")
-                val signatureParameter = parameters["sp"] ?: "signature"
-                val url = parameters["url"]?.let { URLBuilder(it) }
-                    ?: throw ParsingException("Cipher response has no URL.")
-                url.parameters[signatureParameter] =
-                    YoutubeJavaScriptPlayerManager.deobfuscateSignature(videoId, signature)
-                url.toString()
-            } ?: throw ParsingException("No direct URL or signature cipher was returned.")
+    suspend fun resolve(videoId: String, directUrl: String?, signatureCipher: String?): String =
+        withContext(Dispatchers.IO) {
+            NewPipeRuntime.ensureInitialized()
+            try {
+                val unsignedUrl = when {
+                    !directUrl.isNullOrBlank() -> directUrl
+                    !signatureCipher.isNullOrBlank() -> decipherCipher(videoId, signatureCipher)
+                    else -> throw ParsingException("Player format has no direct URL or signature cipher.")
+                }
+                val parsed = URLBuilder(unsignedUrl)
+                val resolved = if (parsed.parameters.contains("n")) {
+                    YoutubeJavaScriptPlayerManager
+                        .getUrlWithThrottlingParameterDeobfuscated(videoId, unsignedUrl)
+                } else {
+                    unsignedUrl
+                }
+                if (!resolved.startsWith("https://")) {
+                    throw IllegalStateException("Resolved audio URL is not HTTPS.")
+                }
+                resolved
+            } catch (error: Exception) {
+                throw IllegalStateException(
+                    "YouTube signature/throttling decipher failed: " +
+                        (error.message ?: error.javaClass.simpleName),
+                    error
+                )
+            }
+        }
 
-            YoutubeJavaScriptPlayerManager
-                .getUrlWithThrottlingParameterDeobfuscated(videoId, unsignedUrl)
-        }.getOrNull()
+    private fun decipherCipher(videoId: String, cipher: String): String {
+        val parameters = parseQueryString(cipher)
+        val rawUrl = parameters["url"] ?: throw ParsingException("Signature cipher has no URL.")
+        val url = URLBuilder(rawUrl)
+        val signature = parameters["sig"] ?: parameters["signature"]
+        val encryptedSignature = parameters["s"]
+        when {
+            !signature.isNullOrBlank() ->
+                url.parameters[parameters["sp"] ?: "signature"] = signature
+            !encryptedSignature.isNullOrBlank() -> {
+                val deciphered = YoutubeJavaScriptPlayerManager.deobfuscateSignature(videoId, encryptedSignature)
+                url.parameters[parameters["sp"] ?: "signature"] = deciphered
+            }
+            else -> throw ParsingException("Signature cipher contains neither sig nor s.")
+        }
+        return url.buildString()
     }
 }
