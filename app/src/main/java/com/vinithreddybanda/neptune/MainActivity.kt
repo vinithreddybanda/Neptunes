@@ -38,6 +38,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.vinithreddybanda.neptune.core.ui.NeptunePageTransition
 import com.vinithreddybanda.neptune.ui.components.icons.NeptuneIcon
 import com.vinithreddybanda.neptune.ui.components.icons.NeptuneSymbol
 import com.vinithreddybanda.neptune.ui.components.navigation.NeptuneCapsuleNavigation
@@ -112,15 +113,17 @@ private fun NeptuneApp() {
             Header()
             Spacer(Modifier.height(34.dp))
 
-            when (destination) {
-                Destination.Home -> HomeContent(
-                    onOpenLibrary = { destination = Destination.Library }
-                )
-                Destination.Search -> SearchContent(
-                    query = query,
-                    onQueryChange = { query = it }
-                )
-                Destination.Library -> LibraryContent()
+            NeptunePageTransition(targetState = destination) { target ->
+                when (target) {
+                    Destination.Home -> HomeContent(
+                        onOpenLibrary = { destination = Destination.Library }
+                    )
+                    Destination.Search -> SearchContent(
+                        query = query,
+                        onQueryChange = { query = it }
+                    )
+                    Destination.Library -> LibraryContent()
+                }
             }
         }
 
