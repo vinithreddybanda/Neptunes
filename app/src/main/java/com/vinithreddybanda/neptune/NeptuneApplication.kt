@@ -22,7 +22,7 @@ class NeptuneApplication : Application() {
                 }
                 .diskCache {
                     DiskCache.Builder()
-                        .directory(cacheDir.resolve("neptune_artwork"))
+                        .directory(cacheDir.resolve("neptune_artwork").toPath())
                         .maxSizePercent(0.03)
                         .build()
                 }
