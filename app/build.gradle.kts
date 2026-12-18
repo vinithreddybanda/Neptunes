@@ -36,6 +36,7 @@ dependencies {
     implementation(project(":core:data"))
     implementation(project(":core:player"))
     implementation(project(":core:ui"))
+    implementation(project(":core:sponsorblock"))
 
     // SF Symbol artwork, weights, rendering modes, and symbol-effect engine.
     implementation("com.github.cosmictaserdev-creator.Jetpack_SF_Symbols:sfsymbols:1.1.1")
