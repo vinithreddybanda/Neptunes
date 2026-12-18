@@ -1,0 +1,94 @@
+package com.vinithreddybanda.neptune.core.innertube
+
+import io.ktor.client.HttpClient
+import io.ktor.client.engine.okhttp.OkHttp
+import io.ktor.client.plugins.HttpTimeout
+import io.ktor.client.request.header
+import io.ktor.client.request.post
+import io.ktor.client.request.setBody
+import io.ktor.client.statement.bodyAsText
+import io.ktor.http.ContentType
+import io.ktor.http.contentType
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+
+data class InnertubeConfiguration(
+    val apiKey: String,
+    val clientName: String = "WEB_REMIX",
+    val clientVersion: String,
+    val hl: String = "en",
+    val gl: String = "US"
+) {
+    init {
+        require(apiKey.isNotBlank())
+        require(clientVersion.isNotBlank())
+    }
+}
+
+/** HTTP transport for search, next and player endpoints. Parsing is kept separate. */
+class InnertubeClient(
+    private val configuration: InnertubeConfiguration,
+    private val httpClient: HttpClient = HttpClient(OkHttp) {
+        install(HttpTimeout) {
+            requestTimeoutMillis = 15_000
+            connectTimeoutMillis = 8_000
+            socketTimeoutMillis = 15_000
+        }
+    },
+    private val json: Json = Json { ignoreUnknownKeys = true }
+) : AutoCloseable {
+
+    suspend fun search(query: String): JsonObject {
+        require(query.isNotBlank())
+        return execute("search", buildJsonObject {
+            put("query", query)
+            put("context", context())
+        })
+    }
+
+    suspend fun next(videoId: String): JsonObject {
+        require(videoId.isNotBlank())
+        return execute("next", buildJsonObject {
+            put("videoId", videoId)
+            put("context", context())
+        })
+    }
+
+    suspend fun player(videoId: String): JsonObject {
+        require(videoId.isNotBlank())
+        return execute("player", buildJsonObject {
+            put("videoId", videoId)
+            put("context", context())
+        })
+    }
+
+    private suspend fun execute(endpoint: String, payload: JsonObject): JsonObject {
+        val response = httpClient.post(
+            "https://music.youtube.com/youtubei/v1/$endpoint?key=${configuration.apiKey}&prettyPrint=false"
+        ) {
+            contentType(ContentType.Application.Json)
+            header("Origin", "https://music.youtube.com")
+            header("Referer", "https://music.youtube.com/")
+            setBody(payload.toString())
+        }
+        val body = response.bodyAsText()
+        check(response.status.value in 200..299) {
+            "InnerTube $endpoint failed with HTTP ${response.status.value}: ${body.take(256)}"
+        }
+        return json.parseToJsonElement(body) as? JsonObject
+            ?: error("InnerTube $endpoint returned a non-object response.")
+    }
+
+    private fun context() = buildJsonObject {
+        put("client", buildJsonObject {
+            put("clientName", configuration.clientName)
+            put("clientVersion", configuration.clientVersion)
+            put("hl", configuration.hl)
+            put("gl", configuration.gl)
+        })
+    }
+
+    override fun close() = httpClient.close()
+}
