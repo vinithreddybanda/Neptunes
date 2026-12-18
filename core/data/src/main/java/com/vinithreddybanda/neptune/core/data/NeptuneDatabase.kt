@@ -40,7 +40,7 @@ abstract class NeptuneDatabase : RoomDatabase() {
                     "neptunes-library.db"
                 )
                     .addMigrations(MIGRATION_1_2)
-                    .setJournalMode(JournalMode.WRITE_AHEAD_LOGGING)
+                    .setJournalMode(RoomDatabase.JournalMode.WRITE_AHEAD_LOGGING)
                     .build()
                     .also { instance = it }
             }

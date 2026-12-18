@@ -61,7 +61,7 @@ class SponsorBlockClient(
         val response = httpClient.get("https://sponsor.ajay.app/api/skipSegments/$hashPrefix") {
             parameter(
                 "categories",
-                categories.joinToString(prefix = "[", postfix = "]") { "\"$it.apiValue\"" }
+                categories.joinToString(prefix = "[", postfix = "]") { "\"\${it.apiValue}\"" }
             )
         }
         if (response.status.value == 404) return emptyList()
