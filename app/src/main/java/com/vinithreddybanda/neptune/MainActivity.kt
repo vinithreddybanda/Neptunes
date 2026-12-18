@@ -366,26 +366,37 @@ private fun playTrack(
             val ordered = (if (selectedIndex >= 0) queue.drop(selectedIndex) else listOf(track))
                 .take(6)
                 .ifEmpty { listOf(track) }
-            val resolvedItems = ordered.map { candidate ->
-                scope.async(Dispatchers.IO) {
-                    runCatching {
-                        val stream = graph.streamResolver.resolve(candidate.videoId)
+
+            // Start the selected song immediately; resolve following queue items off the UI thread.
+            val firstStream = withContext(Dispatchers.IO) {
+                graph.streamResolver.resolve(track.videoId)
+            }
+            val firstItem = MediaItem.Builder()
+                .setMediaId(track.videoId)
+                .setUri(Uri.parse(firstStream.url))
+                .setMediaMetadata(track.toMediaMetadata())
+                .build()
+            withContext(Dispatchers.Main) {
+                PlaybackQueueController(active).replace(listOf(firstItem), autoplay = true)
+            }
+            withContext(Dispatchers.IO) {
+                graph.database.trackDao().upsert(track.toEntity())
+            }
+
+            scope.launch {
+                ordered.drop(1).forEach { candidate ->
+                    val nextItem = runCatching {
+                        val stream = withContext(Dispatchers.IO) {
+                            graph.streamResolver.resolve(candidate.videoId)
+                        }
                         MediaItem.Builder()
                             .setMediaId(candidate.videoId)
                             .setUri(Uri.parse(stream.url))
                             .setMediaMetadata(candidate.toMediaMetadata())
                             .build()
-                    }.getOrNull()
+                    }.getOrNull() ?: return@forEach
+                    PlaybackQueueController(active).append(listOf(nextItem))
                 }
-            }.awaitAll().filterNotNull()
-            require(resolvedItems.isNotEmpty() && resolvedItems.first().mediaId == track.videoId) {
-                "The selected track could not be resolved."
-            }
-            withContext(Dispatchers.Main) {
-                PlaybackQueueController(active).replace(resolvedItems, 0, autoplay = true)
-            }
-            withContext(Dispatchers.IO) {
-                graph.database.trackDao().upsert(track.toEntity())
             }
         }.onFailure {
             onError("Could not start this track: ${it.message ?: "stream unavailable"}")
@@ -546,7 +557,7 @@ private fun SearchScreen(
                 SectionTitle("START WITH A SEARCH")
                 Text("Search songs, artists, albums and playlists.", color = Muted, fontSize = 13.sp)
             }
-            tracks.isEmpty() -> EmptyState("No results", "Try a different title or artist.", {})
+            tracks.isEmpty() -> EmptyState("No results", "Try a different title or artist.")
             else -> LazyColumn(
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 170.dp),
@@ -594,7 +605,7 @@ kept close.", color = Paper, fontSize = 32.sp, lineHeight = 36.sp, fontWeight = 
             }
         }
         if (library.isEmpty()) {
-            item { EmptyState("Your library is empty", "Play a track and it will be saved here on this device.", {}) }
+            item { EmptyState("Your library is empty", "Play a track and it will be saved here on this device.") }
         } else {
             item { SectionTitle("RECENTLY PLAYED") }
             items(library, key = { it.canonicalId }) { track ->
@@ -782,7 +793,7 @@ private fun LoadingState(message: String) {
 }
 
 @Composable
-private fun EmptyState(title: String, detail: String, onRetry: () -> Unit) {
+private fun EmptyState(title: String, detail: String, onRetry: (() -> Unit)? = null) {
     Column(
         Modifier.fillMaxWidth().padding(vertical = 28.dp),
         horizontalAlignment = Alignment.CenterHorizontally,

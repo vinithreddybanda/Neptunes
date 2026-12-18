@@ -49,21 +49,58 @@ class YouTubeMusicRepository(private val client: InnertubeClient) {
     }
 
     private fun parseCandidate(node: JsonObject): YouTubeTrack? {
-        val videoId = node["videoId"]?.primitiveText()?.takeIf { it.length in 6..32 } ?: return null
-        val title = node["title"]?.displayText()?.trim()?.takeIf(String::isNotBlank) ?: return null
+        val videoId = node["videoId"]?.primitiveText()
+            ?: node.findValueForKey("videoId")
+            ?: return null
+        if (videoId.length !in 6..32) return null
+
+        val columns = node["flexColumns"] as? JsonArray
+        val columnTexts = columns?.mapNotNull { it.findNestedText() }.orEmpty()
+        val title = (node["title"]?.displayText() ?: columnTexts.firstOrNull())
+            ?.trim()
+            ?.takeIf(String::isNotBlank)
+            ?: return null
         val artist = sequenceOf("shortBylineText", "longBylineText", "subtitle", "ownerText")
             .mapNotNull { node[it]?.displayText() }
             .firstOrNull { it.isNotBlank() }
-            ?.replace(" • ", " · ")
+            ?: columnTexts.getOrNull(1)
             ?: "YouTube Music"
         val durationText = sequenceOf("lengthText", "fixedColumns", "thumbnailOverlay")
             .mapNotNull { node[it]?.displayText() }
-            .firstOrNull { it.matches(Regex("\\d{1,2}:\\d{2}(:\\d{2})?")) }
-        val durationMs = durationText?.toDurationMs() ?: 0L
-        val artwork = node["thumbnail"]?.findThumbnail()
-        return YouTubeTrack(videoId, title, artist, durationMs, artwork)
+            .firstNotNullOfOrNull { Regex("\\d{1,2}:\\d{2}(:\\d{2})?").find(it)?.value }
+        val artwork = (node["thumbnail"] ?: node.findValueElementForKey("thumbnail"))
+            ?.findThumbnail()
+        return YouTubeTrack(videoId, title, artist, durationText?.toDurationMs() ?: 0L, artwork)
     }
 
+    private fun JsonElement.findValueForKey(key: String): String? =
+        findValueElementForKey(key)?.primitiveText()
+
+    private fun JsonElement.findValueElementForKey(key: String): JsonElement? {
+        when (this) {
+            is JsonObject -> {
+                this[key]?.let { return it }
+                values.forEach { child -> child.findValueElementForKey(key)?.let { return it } }
+            }
+            is JsonArray -> forEach { child ->
+                child.findValueElementForKey(key)?.let { return it }
+            }
+            else -> Unit
+        }
+        return null
+    }
+
+    private fun JsonElement.findNestedText(): String? {
+        when (this) {
+            is JsonObject -> {
+                this["text"]?.displayText()?.let { return it }
+                values.forEach { child -> child.findNestedText()?.let { return it } }
+            }
+            is JsonArray -> forEach { child -> child.findNestedText()?.let { return it } }
+            else -> Unit
+        }
+        return null
+    }
     private fun JsonElement.displayText(): String? {
         val obj = this as? JsonObject
         if (obj != null) {
