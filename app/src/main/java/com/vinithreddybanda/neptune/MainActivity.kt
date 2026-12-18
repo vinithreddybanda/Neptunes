@@ -6,9 +6,6 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateContentSize
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -50,7 +47,6 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -83,8 +79,6 @@ import com.vinithreddybanda.neptune.ui.components.navigation.NeptuneCapsuleNavig
 import com.vinithreddybanda.neptune.ui.components.navigation.NeptuneNavigationItem
 import com.vinithreddybanda.neptune.ui.theme.NeptuneTypography
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -199,7 +193,7 @@ private fun NeptuneMusicApp() {
 
     LaunchedEffect(Unit) {
         homeLoading = true
-        runCatching { withContext(Dispatchers.IO) { graph.musicRepository.home() } }
+        runCatching { withContext(Dispatchers.IO) { loadHomeTracks(graph) } }
             .onSuccess { homeTracks = it }
             .onFailure { errorMessage = "Home could not load. Check your connection and retry." }
         homeLoading = false
@@ -236,7 +230,7 @@ private fun NeptuneMusicApp() {
                         onRetry = {
                             scope.launch {
                                 homeLoading = true
-                                runCatching { withContext(Dispatchers.IO) { graph.musicRepository.home() } }
+                                runCatching { withContext(Dispatchers.IO) { loadHomeTracks(graph) } }
                                     .onSuccess { homeTracks = it }
                                     .onFailure { errorMessage = "Home could not load. Check your connection." }
                                 homeLoading = false
@@ -332,6 +326,25 @@ private fun NeptuneMusicApp() {
     }
 }
 
+private suspend fun loadHomeTracks(graph: NeptuneServiceGraph): List<YouTubeTrack> {
+    val localRecommendations = runCatching {
+        graph.listeningHistoryRepository.quickPicks(
+            engine = graph.recommendationEngine,
+            limit = 8
+        )
+    }.getOrDefault(emptyList()).map { track ->
+        YouTubeTrack(
+            videoId = track.videoId,
+            title = track.title,
+            artist = track.artist,
+            durationMs = track.durationMs,
+            artworkUrl = track.artworkUrl
+        )
+    }
+    val remote = graph.musicRepository.home()
+    return (localRecommendations + remote).distinctBy(YouTubeTrack::videoId)
+}
+
 private fun MediaController.toPlaybackUiState(): PlaybackUiState {
     val item = currentMediaItem ?: return PlaybackUiState()
     val metadata = item.mediaMetadata
@@ -380,7 +393,15 @@ private fun playTrack(
                 PlaybackQueueController(active).replace(listOf(firstItem), autoplay = true)
             }
             withContext(Dispatchers.IO) {
-                graph.database.trackDao().upsert(track.toEntity())
+                val dao = graph.database.trackDao()
+                val existing = dao.findByVideoId(track.videoId)
+                val now = System.currentTimeMillis()
+                dao.upsert(
+                    track.toEntity(now).copy(
+                        addedAtEpochMs = existing?.addedAtEpochMs ?: now,
+                        playCount = (existing?.playCount ?: 0) + 1
+                    )
+                )
             }
 
             scope.launch {
@@ -494,7 +515,7 @@ moments.", color = Paper, fontSize = 34.sp, lineHeight = 38.sp, fontWeight = Fon
         if (loading) {
             item { LoadingState("Finding something worth playing…") }
         } else if (tracks.isEmpty()) {
-            item { EmptyState("No tracks returned", "Pull to retry or search for a song.", onRetry) }
+            item { EmptyState("No tracks returned", "Try again or search for a track.", onRetry) }
         } else {
             items(tracks.take(30), key = { it.videoId }) { track ->
                 TrackRow(track = track, onClick = { onTrackClick(track) })

@@ -31,13 +31,6 @@ enum class NeptuneSymbol(val symbolName: String) {
     Next("forward.end.fill"),
     Previous("backward.end.fill"),
     ChevronDown("chevron.down"),
-    More("ellipsis"),
-    Heart("heart"),
-    Shuffle("shuffle"),
-    Queue("list.bullet"),
-    Clock("clock"),
-    Plus("plus"),
-    Close("xmark")
 }
 
 private val symbolCache = ConcurrentHashMap<String, SfSymbol>()
