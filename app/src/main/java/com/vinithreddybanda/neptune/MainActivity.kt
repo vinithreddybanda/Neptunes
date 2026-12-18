@@ -1,12 +1,18 @@
 package com.vinithreddybanda.neptune
 
+import android.net.Uri
 import android.os.Bundle
-import androidx.core.view.WindowCompat
-import androidx.core.view.WindowInsetsCompat
-import androidx.core.view.WindowInsetsControllerCompat
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -14,53 +20,101 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.media3.common.MediaItem
+import androidx.media3.common.MediaMetadata
+import androidx.media3.common.Player
+import androidx.media3.session.MediaController
+import coil3.compose.AsyncImage
+import com.vinithreddybanda.neptune.core.data.TrackEntity
+import com.vinithreddybanda.neptune.core.innertube.YouTubeTrack
+import com.vinithreddybanda.neptune.core.player.PlaybackControllerConnection
+import com.vinithreddybanda.neptune.core.player.PlaybackQueueController
 import com.vinithreddybanda.neptune.core.ui.NeptunePageTransition
 import com.vinithreddybanda.neptune.ui.components.icons.NeptuneIcon
 import com.vinithreddybanda.neptune.ui.components.icons.NeptuneSymbol
 import com.vinithreddybanda.neptune.ui.components.navigation.NeptuneCapsuleNavigation
 import com.vinithreddybanda.neptune.ui.components.navigation.NeptuneNavigationItem
 import com.vinithreddybanda.neptune.ui.theme.NeptuneTypography
+import com.google.common.util.concurrent.ListenableFuture
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.util.concurrent.Executor
 
 private val Ink = Color(0xFF090909)
-private val Panel = Color(0xFF141414)
-private val Line = Color(0xFF292929)
-private val Muted = Color(0xFF929292)
+private val Panel = Color(0xFF151515)
+private val Elevated = Color(0xFF202020)
+private val Hairline = Color(0xFF292929)
 private val Paper = Color(0xFFF5F5F5)
+private val Muted = Color(0xFF929292)
+private val Accent = Color(0xFFD7E2FF)
 
-private enum class Destination(val label: String, val icon: NeptuneSymbol) {
+private enum class Destination(val label: String, val symbol: NeptuneSymbol) {
     Home("Home", NeptuneSymbol.Home),
     Search("Search", NeptuneSymbol.Search),
     Library("Library", NeptuneSymbol.Library)
 }
 
+private data class PlaybackUiState(
+    val title: String = "",
+    val artist: String = "",
+    val artwork: String? = null,
+    val isPlaying: Boolean = false,
+    val durationMs: Long = 0L,
+    val positionMs: Long = 0L,
+    val hasItem: Boolean = false
+)
+
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableImmersiveMode()
         setContent {
             MaterialTheme(
                 typography = NeptuneTypography,
@@ -74,287 +128,667 @@ class MainActivity : ComponentActivity() {
                     secondary = Muted
                 )
             ) {
-                NeptuneApp()
+                NeptuneMusicApp()
             }
         }
     }
-    override fun onWindowFocusChanged(hasFocus: Boolean) {
-        super.onWindowFocusChanged(hasFocus)
-        if (hasFocus) enableImmersiveMode()
-    }
-
-    private fun enableImmersiveMode() {
-        WindowCompat.setDecorFitsSystemWindows(window, false)
-        WindowInsetsControllerCompat(window, window.decorView).apply {
-            systemBarsBehavior =
-                WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-            hide(WindowInsetsCompat.Type.statusBars())
-        }
-    }
-
 }
 
 @Composable
-private fun NeptuneApp() {
+private fun NeptuneMusicApp() {
+    val context = LocalContext.current
+    val application = context.applicationContext as NeptuneApplication
+    val graph = remember { application.serviceGraph }
+    val connection = remember { graph.connectPlayback() }
+    var controller by remember { mutableStateOf<MediaController?>(null) }
     var destination by remember { mutableStateOf(Destination.Home) }
-    var query by remember { mutableStateOf("") }
+    var fullPlayerVisible by remember { mutableStateOf(false) }
+    var searchQuery by remember { mutableStateOf("") }
+    var homeTracks by remember { mutableStateOf<List<YouTubeTrack>>(emptyList()) }
+    var searchTracks by remember { mutableStateOf<List<YouTubeTrack>>(emptyList()) }
+    var searchLoading by remember { mutableStateOf(false) }
+    var homeLoading by remember { mutableStateOf(true) }
+    var errorMessage by remember { mutableStateOf<String?>(null) }
+    var playback by remember { mutableStateOf(PlaybackUiState()) }
+    val scope = rememberCoroutineScope()
 
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(Ink)
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = 22.dp)
-        ) {
-            Spacer(Modifier.height(22.dp))
-            Header()
-            Spacer(Modifier.height(34.dp))
+    DisposableEffect(connection) {
+        val future: ListenableFuture<MediaController> = connection.controllerFuture
+        future.addListener(
+            {
+                runCatching { future.get() }
+                    .onSuccess { connected ->
+                        controller = connected
+                        playback = connected.toPlaybackUiState()
+                    }
+                    .onFailure { errorMessage = "Playback service could not connect: ${it.message}" }
+            },
+            Executor { command -> command.run() }
+        )
+        onDispose {
+            controller = null
+            connection.release()
+        }
+    }
 
-            NeptunePageTransition(targetState = destination) { target ->
-                when (target) {
-                    Destination.Home -> HomeContent(
-                        onOpenLibrary = { destination = Destination.Library }
+    LaunchedEffect(controller) {
+        val active = controller ?: return@LaunchedEffect
+        val listener = object : Player.Listener {
+            override fun onIsPlayingChanged(isPlaying: Boolean) {
+                playback = active.toPlaybackUiState().copy(isPlaying = isPlaying)
+            }
+            override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+                playback = active.toPlaybackUiState()
+            }
+            override fun onPlaybackStateChanged(playbackState: Int) {
+                playback = active.toPlaybackUiState()
+            }
+        }
+        active.addListener(listener)
+        try {
+            while (true) {
+                playback = active.toPlaybackUiState()
+                delay(500)
+            }
+        } finally {
+            active.removeListener(listener)
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        homeLoading = true
+        runCatching { withContext(Dispatchers.IO) { graph.musicRepository.home() } }
+            .onSuccess { homeTracks = it }
+            .onFailure { errorMessage = "Home could not load. Check your connection and retry." }
+        homeLoading = false
+    }
+
+    LaunchedEffect(searchQuery) {
+        if (searchQuery.isBlank()) {
+            searchTracks = emptyList()
+            searchLoading = false
+            return@LaunchedEffect
+        }
+        delay(380)
+        searchLoading = true
+        runCatching {
+            withContext(Dispatchers.IO) { graph.musicRepository.search(searchQuery.trim()) }
+        }.onSuccess { searchTracks = it }
+            .onFailure { errorMessage = "Search failed. Try again." }
+        searchLoading = false
+    }
+
+    BackHandler(enabled = fullPlayerVisible) { fullPlayerVisible = false }
+
+    Box(Modifier.fillMaxSize().background(Ink)) {
+        Column(Modifier.fillMaxSize()) {
+            AppHeader(
+                destination = destination,
+                onAccountClick = { errorMessage = "YouTube Music account linking needs a configured Google OAuth client. Anonymous browsing and playback remain available." }
+            )
+            NeptunePageTransition(targetState = destination) { page ->
+                when (page) {
+                    Destination.Home -> HomeScreen(
+                        tracks = homeTracks,
+                        loading = homeLoading,
+                        onRetry = {
+                            scope.launch {
+                                homeLoading = true
+                                runCatching { withContext(Dispatchers.IO) { graph.musicRepository.home() } }
+                                    .onSuccess { homeTracks = it }
+                                    .onFailure { errorMessage = "Home could not load. Check your connection." }
+                                homeLoading = false
+                            }
+                        },
+                        onTrackClick = { track -> playTrack(track, homeTracks, controller, graph, scope) { errorMessage = it } },
+                        onOpenSearch = { destination = Destination.Search }
                     )
-                    Destination.Search -> SearchContent(
-                        query = query,
-                        onQueryChange = { query = it }
+                    Destination.Search -> SearchScreen(
+                        query = searchQuery,
+                        onQueryChange = { searchQuery = it },
+                        tracks = searchTracks,
+                        loading = searchLoading,
+                        onSearch = { searchQuery = it },
+                        onTrackClick = { track -> playTrack(track, searchTracks, controller, graph, scope) { errorMessage = it } }
                     )
-                    Destination.Library -> LibraryContent()
+                    Destination.Library -> LibraryScreen(
+                        tracks = graph.listeningHistoryRepository.observeLibrary(),
+                        onTrackClick = { track ->
+                            val candidate = YouTubeTrack(
+                                videoId = track.videoId,
+                                title = track.title,
+                                artist = track.artist,
+                                durationMs = track.durationMs,
+                                artworkUrl = track.artworkUrl
+                            )
+                            playTrack(candidate, listOf(candidate), controller, graph, scope) { errorMessage = it }
+                        }
+                    )
                 }
             }
         }
 
-        NeptuneCapsuleNavigation(
-            items = Destination.entries.map { item ->
-                NeptuneNavigationItem(
-                    id = item.name,
-                    symbol = item.icon,
-                    contentDescription = item.label
-                )
-            },
-            selectedId = destination.name,
-            onItemSelected = { selectedId ->
-                destination = Destination.valueOf(selectedId)
-            },
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .padding(bottom = 14.dp)
-        )
+        AnimatedVisibility(
+            visible = playback.hasItem && !fullPlayerVisible,
+            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 86.dp),
+            enter = fadeIn() + slideInVertically { it / 3 },
+            exit = fadeOut() + slideOutVertically { it / 3 }
+        ) {
+            MiniPlayer(
+                state = playback,
+                onOpen = { fullPlayerVisible = true },
+                onPlayPause = { controller?.let { if (it.isPlaying) it.pause() else it.play() } },
+                onNext = { controller?.seekToNext() }
+            )
+        }
+
+        AnimatedVisibility(
+            visible = !fullPlayerVisible,
+            modifier = Modifier.align(Alignment.BottomCenter).padding(
+                bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 8.dp
+            ),
+            enter = fadeIn(),
+            exit = fadeOut()
+        ) {
+            NeptuneCapsuleNavigation(
+                items = Destination.entries.map {
+                    NeptuneNavigationItem(it.name, it.symbol, it.label)
+                },
+                selectedId = destination.name,
+                onItemSelected = { destination = Destination.valueOf(it) },
+                modifier = Modifier.padding(horizontal = 12.dp)
+            )
+        }
+
+        AnimatedVisibility(
+            visible = fullPlayerVisible,
+            modifier = Modifier.fillMaxSize(),
+            enter = fadeIn() + slideInVertically(initialOffsetY = { it / 12 }),
+            exit = fadeOut() + slideOutVertically(targetOffsetY = { it / 12 })
+        ) {
+            FullPlayer(
+                state = playback,
+                onClose = { fullPlayerVisible = false },
+                onPlayPause = { controller?.let { if (it.isPlaying) it.pause() else it.play() } },
+                onPrevious = { controller?.seekToPrevious() },
+                onNext = { controller?.seekToNext() },
+                onSeek = { controller?.seekTo(it) }
+            )
+        }
+
+        errorMessage?.let { message ->
+            Surface(
+                modifier = Modifier.align(Alignment.TopCenter).padding(top = 12.dp, start = 16.dp, end = 16.dp)
+                    .clickable { errorMessage = null },
+                color = Elevated,
+                shape = RoundedCornerShape(14.dp),
+                border = androidx.compose.foundation.BorderStroke(1.dp, Hairline)
+            ) {
+                Text(message, color = Paper, fontSize = 12.sp, modifier = Modifier.padding(14.dp))
+            }
+        }
     }
 }
 
+private fun MediaController.toPlaybackUiState(): PlaybackUiState {
+    val item = currentMediaItem ?: return PlaybackUiState()
+    val metadata = item.mediaMetadata
+    val duration = duration.takeIf { it > 0L && it != Player.TIME_UNSET } ?: 0L
+    return PlaybackUiState(
+        title = metadata.title?.toString().orEmpty(),
+        artist = metadata.artist?.toString().orEmpty(),
+        artwork = metadata.artworkUri?.toString(),
+        isPlaying = isPlaying,
+        durationMs = duration,
+        positionMs = currentPosition.coerceAtLeast(0L),
+        hasItem = true
+    )
+}
+
+private fun playTrack(
+    track: YouTubeTrack,
+    source: List<YouTubeTrack>,
+    controller: MediaController?,
+    graph: NeptuneServiceGraph,
+    scope: kotlinx.coroutines.CoroutineScope,
+    onError: (String) -> Unit
+) {
+    val active = controller ?: run {
+        onError("Playback is still connecting. Try again in a moment.")
+        return
+    }
+    scope.launch {
+        runCatching {
+            val stream = withContext(Dispatchers.IO) { graph.streamResolver.resolve(track.videoId) }
+            val queue = (source.ifEmpty { listOf(track) }).distinctBy { it.videoId }
+            val startIndex = queue.indexOfFirst { it.videoId == track.videoId }.coerceAtLeast(0)
+            val items = queue.map { candidate ->
+                if (candidate.videoId == track.videoId) {
+                    MediaItem.Builder()
+                        .setMediaId(candidate.videoId)
+                        .setUri(Uri.parse(stream.url))
+                        .setMediaMetadata(candidate.toMediaMetadata())
+                        .build()
+                } else {
+                    MediaItem.Builder()
+                        .setMediaId(candidate.videoId)
+                        .setMediaMetadata(candidate.toMediaMetadata())
+                        .build()
+                }
+            }
+            withContext(Dispatchers.Main) {
+                PlaybackQueueController(active).replace(items, startIndex, autoplay = true)
+            }
+            withContext(Dispatchers.IO) {
+                graph.database.trackDao().upsert(track.toEntity())
+            }
+        }.onFailure {
+            onError("Could not start this track: ${it.message ?: "stream unavailable"}")
+        }
+    }
+}
+
+private fun YouTubeTrack.toMediaMetadata(): MediaMetadata =
+    MediaMetadata.Builder()
+        .setTitle(title)
+        .setArtist(artist)
+        .setArtworkUri(artworkUrl?.let(Uri::parse))
+        .build()
+
+private fun YouTubeTrack.toEntity(now: Long = System.currentTimeMillis()): TrackEntity {
+    val normalizedTitle = title.trim().lowercase()
+    val normalizedArtist = artist.trim().lowercase()
+    return TrackEntity(
+        canonicalId = videoId,
+        videoId = videoId,
+        title = title,
+        artist = artist,
+        album = null,
+        durationMs = durationMs,
+        artworkUrl = artworkUrl,
+        normalizedTitle = normalizedTitle,
+        normalizedArtist = normalizedArtist,
+        addedAtEpochMs = now,
+        lastPlayedAtEpochMs = now,
+        playCount = 1
+    )
+}
+
 @Composable
-private fun Header() {
+private fun AppHeader(destination: Destination, onAccountClick: () -> Unit) {
     Row(
-        modifier = Modifier.fillMaxWidth(),
+        Modifier.fillMaxWidth().padding(start = 22.dp, end = 18.dp, top = 16.dp, bottom = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
-        Text(
-            text = "Neptunes",
-            color = Paper,
-            fontSize = 18.sp,
-            fontWeight = FontWeight.Bold,
-            letterSpacing = 0.sp
-        )
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text("NEPTUNES", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.2.sp)
+            Text(destination.label, color = Paper, fontSize = 25.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.7).sp)
+        }
+        Surface(
+            modifier = Modifier.size(40.dp).clickable(onClick = onAccountClick),
+            shape = CircleShape,
+            color = Panel,
+            border = androidx.compose.foundation.BorderStroke(1.dp, Hairline)
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                NeptuneIcon(NeptuneSymbol.Person, "Account", size = 19.dp, tint = Paper)
+            }
+        }
     }
 }
 
 @Composable
-private fun HomeContent(onOpenLibrary: () -> Unit) {
-    Text(
-        text = "Home",
-        color = Paper,
-        fontSize = 38.sp,
-        lineHeight = 43.sp,
-        fontWeight = FontWeight.Bold,
-        letterSpacing = (-1.4).sp
-    )
-    Spacer(Modifier.height(30.dp))
-
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(24.dp),
-        color = Panel,
-        border = BorderStroke(1.dp, Line)
+private fun HomeScreen(
+    tracks: List<YouTubeTrack>,
+    loading: Boolean,
+    onRetry: () -> Unit,
+    onTrackClick: (YouTubeTrack) -> Unit,
+    onOpenSearch: () -> Unit
+) {
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 180.dp),
+        verticalArrangement = Arrangement.spacedBy(20.dp)
     ) {
-        Column(modifier = Modifier.padding(20.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = "Collection",
-                    color = Muted,
-                    fontSize = 10.sp,
-                    letterSpacing = 1.8.sp,
-                    fontWeight = FontWeight.Bold
-                )
-                NeptuneIcon(
-                    icon = NeptuneSymbol.MusicNote,
-                    contentDescription = null,
-                    size = 22.dp,
-                    tint = Paper
-                )
-            }
-            Spacer(Modifier.height(20.dp))
-            Surface(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable(onClick = onOpenLibrary),
-                color = Paper,
-                shape = RoundedCornerShape(14.dp)
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 13.dp),
-                    horizontalArrangement = Arrangement.Center,
-                    verticalAlignment = Alignment.CenterVertically
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("Made for your
+moments.", color = Paper, fontSize = 34.sp, lineHeight = 38.sp, fontWeight = FontWeight.Bold, letterSpacing = (-1.5).sp)
+                Text("A quieter place for everything you play.", color = Muted, fontSize = 13.sp)
+                Surface(
+                    modifier = Modifier.fillMaxWidth().clickable(onClick = onOpenSearch),
+                    shape = RoundedCornerShape(16.dp),
+                    color = Panel,
+                    border = androidx.compose.foundation.BorderStroke(1.dp, Hairline)
                 ) {
-                    Text(
-                        text = "Open library",
-                        color = Ink,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    NeptuneIcon(
-                        icon = NeptuneSymbol.ArrowUpRight,
-                        contentDescription = null,
-                        size = 16.dp,
-                        tint = Ink
-                    )
-                }
-            }
-        }
-    }
-
-    Spacer(Modifier.height(32.dp))
-    SectionHeading(title = "Moods")
-    Spacer(Modifier.height(12.dp))
-    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        MoodTile(modifier = Modifier.weight(1f), title = "Focus")
-        MoodTile(modifier = Modifier.weight(1f), title = "Unwind")
-    }
-}
-
-@Composable
-private fun MoodTile(modifier: Modifier = Modifier, title: String) {
-    Surface(
-        modifier = modifier.height(112.dp),
-        color = Color(0xFF101010),
-        shape = RoundedCornerShape(18.dp),
-        border = BorderStroke(1.dp, Line)
-    ) {
-        Column(
-            modifier = Modifier.padding(15.dp),
-            verticalArrangement = Arrangement.Bottom
-        ) {
-            Text(title, color = Paper, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-        }
-    }
-}
-
-@Composable
-private fun SearchContent(query: String, onQueryChange: (String) -> Unit) {
-    Text(
-        text = "Search",
-        color = Paper,
-        fontSize = 32.sp,
-        fontWeight = FontWeight.Bold,
-        letterSpacing = (-0.8).sp
-    )
-    Spacer(Modifier.height(22.dp))
-    Surface(
-        color = Panel,
-        shape = RoundedCornerShape(15.dp),
-        border = BorderStroke(1.dp, Line)
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 15.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            NeptuneIcon(
-                icon = NeptuneSymbol.Search,
-                contentDescription = null,
-                size = 20.dp,
-                tint = Muted
-            )
-            Spacer(Modifier.width(10.dp))
-            BasicTextField(
-                value = query,
-                onValueChange = onQueryChange,
-                singleLine = true,
-                textStyle = MaterialTheme.typography.bodyLarge.copy(color = Paper),
-                decorationBox = { innerTextField ->
-                    Box {
-                        if (query.isEmpty()) {
-                            Text("Search your music", color = Muted, fontSize = 14.sp)
-                        }
-                        innerTextField()
+                    Row(Modifier.padding(horizontal = 15.dp, vertical = 15.dp), verticalAlignment = Alignment.CenterVertically) {
+                        NeptuneIcon(NeptuneSymbol.Search, null, tint = Muted, size = 19.dp)
+                        Spacer(Modifier.width(10.dp))
+                        Text("Find songs, artists, albums", color = Muted, fontSize = 13.sp)
                     }
                 }
-            )
-        }
-    }
-}
-
-@Composable
-private fun LibraryContent() {
-    Text(
-        text = "Library",
-        color = Paper,
-        fontSize = 32.sp,
-        fontWeight = FontWeight.Bold,
-        letterSpacing = (-0.8).sp
-    )
-    Spacer(Modifier.height(28.dp))
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        color = Panel,
-        shape = RoundedCornerShape(20.dp),
-        border = BorderStroke(1.dp, Line)
-    ) {
-        Column(
-            modifier = Modifier.padding(22.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(54.dp)
-                    .background(Color(0xFF202020), CircleShape),
-                contentAlignment = Alignment.Center
-            ) {
-                NeptuneIcon(
-                    icon = NeptuneSymbol.MusicNote,
-                    contentDescription = null,
-                    size = 26.dp,
-                    tint = Paper
-                )
             }
-            Spacer(Modifier.height(16.dp))
+        }
+        item {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                SectionTitle("YOUR LISTENING")
+                Text("QUICK PICKS", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.3.sp)
+            }
+        }
+        if (loading) {
+            item { LoadingState("Finding something worth playing…") }
+        } else if (tracks.isEmpty()) {
+            item { EmptyState("No tracks returned", "Pull to retry or search for a song.", onRetry) }
+        } else {
+            items(tracks.take(30), key = { it.videoId }) { track ->
+                TrackRow(track = track, onClick = { onTrackClick(track) })
+            }
+        }
+        item {
             Text(
-                text = "Nothing here yet",
-                color = Paper,
-                fontSize = 17.sp,
-                fontWeight = FontWeight.Bold
+                "Discover music from YouTube Music. Recommendations improve as your local listening library grows.",
+                color = Muted,
+                fontSize = 11.sp,
+                lineHeight = 16.sp,
+                modifier = Modifier.padding(top = 8.dp, bottom = 20.dp)
             )
         }
     }
 }
 
 @Composable
-private fun SectionHeading(title: String) {
-    Text(
-        text = title,
-        color = Muted,
-        fontSize = 10.sp,
-        letterSpacing = 1.6.sp,
-        fontWeight = FontWeight.Bold
-    )
+private fun SearchScreen(
+    query: String,
+    onQueryChange: (String) -> Unit,
+    tracks: List<YouTubeTrack>,
+    loading: Boolean,
+    onSearch: (String) -> Unit,
+    onTrackClick: (YouTubeTrack) -> Unit
+) {
+    Column(Modifier.fillMaxSize()) {
+        Surface(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
+            color = Panel,
+            shape = RoundedCornerShape(16.dp),
+            border = androidx.compose.foundation.BorderStroke(1.dp, Hairline)
+        ) {
+            Row(Modifier.padding(horizontal = 15.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                NeptuneIcon(NeptuneSymbol.Search, null, tint = Muted, size = 19.dp)
+                Spacer(Modifier.width(10.dp))
+                BasicTextField(
+                    value = query,
+                    onValueChange = onQueryChange,
+                    modifier = Modifier.weight(1f),
+                    singleLine = true,
+                    textStyle = MaterialTheme.typography.bodyLarge.copy(color = Paper, fontSize = 14.sp),
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                    keyboardActions = KeyboardActions(onSearch = { onSearch(query) }),
+                    decorationBox = { inner ->
+                        Box {
+                            if (query.isEmpty()) Text("Songs, artists, albums…", color = Muted, fontSize = 14.sp)
+                            inner()
+                        }
+                    }
+                )
+                if (query.isNotEmpty()) {
+                    Text("×", color = Muted, fontSize = 22.sp, modifier = Modifier.clickable { onQueryChange("") }.padding(start = 8.dp))
+                }
+            }
+        }
+        when {
+            loading -> LoadingState("Searching YouTube Music…")
+            query.isBlank() -> Column(Modifier.padding(horizontal = 22.dp, vertical = 18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                SectionTitle("START WITH A SEARCH")
+                Text("Search songs, artists, albums and playlists.", color = Muted, fontSize = 13.sp)
+            }
+            tracks.isEmpty() -> EmptyState("No results", "Try a different title or artist.", {})
+            else -> LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 170.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                item { SectionTitle("TOP RESULTS") }
+                items(tracks, key = { it.videoId }) { track ->
+                    TrackRow(track = track, onClick = { onTrackClick(track) })
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun LibraryScreen(
+    tracks: kotlinx.coroutines.flow.Flow<List<TrackEntity>>,
+    onTrackClick: (TrackEntity) -> Unit
+) {
+    val library by produceState(initialValue = emptyList<TrackEntity>(), tracks) {
+        tracks.collect { value = it }
+    }
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 20.dp, vertical = 8.dp, bottom = 180.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        item {
+            Text("Your music,
+kept close.", color = Paper, fontSize = 32.sp, lineHeight = 36.sp, fontWeight = FontWeight.Bold, letterSpacing = (-1.2).sp)
+            Text("${library.size} saved tracks", color = Muted, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp))
+        }
+        item {
+            Surface(color = Panel, shape = RoundedCornerShape(18.dp), border = androidx.compose.foundation.BorderStroke(1.dp, Hairline)) {
+                Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(48.dp).clip(RoundedCornerShape(13.dp)).background(Brush.linearGradient(listOf(Color(0xFF303A4A), Color(0xFF171B22)))), contentAlignment = Alignment.Center) {
+                        NeptuneIcon(NeptuneSymbol.Heart, null, tint = Paper, size = 21.dp)
+                    }
+                    Column(Modifier.weight(1f).padding(start = 13.dp)) {
+                        Text("Liked & saved", color = Paper, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                        Text("Tracks played on this device", color = Muted, fontSize = 11.sp)
+                    }
+                    Text(library.size.toString(), color = Muted, fontSize = 12.sp)
+                }
+            }
+        }
+        if (library.isEmpty()) {
+            item { EmptyState("Your library is empty", "Play a track and it will be saved here on this device.", {}) }
+        } else {
+            item { SectionTitle("RECENTLY PLAYED") }
+            items(library, key = { it.canonicalId }) { track ->
+                LibraryTrackRow(track, onClick = { onTrackClick(track) })
+            }
+        }
+        item {
+            Text("Library data stays on this device. Account sync is not enabled until you connect an authenticated YouTube Music session.", color = Muted, fontSize = 11.sp, lineHeight = 16.sp)
+        }
+    }
+}
+
+@Composable
+private fun MiniPlayer(
+    state: PlaybackUiState,
+    onOpen: () -> Unit,
+    onPlayPause: () -> Unit,
+    onNext: () -> Unit
+) {
+    Surface(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp).clickable(onClick = onOpen),
+        color = Color(0xFF202020),
+        shape = RoundedCornerShape(19.dp),
+        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF363636)),
+        shadowElevation = 14.dp
+    ) {
+        Column {
+            Row(Modifier.padding(horizontal = 11.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
+                Artwork(state.artwork, Modifier.size(42.dp), state.title)
+                Column(Modifier.weight(1f).padding(horizontal = 11.dp)) {
+                    Text(state.title, color = Paper, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                    Text(state.artist, color = Muted, fontSize = 10.sp, maxLines = 1)
+                }
+                PlayerIconButton(if (state.isPlaying) NeptuneSymbol.Pause else NeptuneSymbol.Play, if (state.isPlaying) "Pause" else "Play", onPlayPause)
+                PlayerIconButton(NeptuneSymbol.Next, "Next", onNext)
+            }
+            Box(Modifier.fillMaxWidth().height(2.dp).background(Hairline)) {
+                Box(Modifier.fillMaxWidth((state.positionMs.toFloat() / state.durationMs.coerceAtLeast(1L)).coerceIn(0f, 1f)).height(2.dp).background(Accent))
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun FullPlayer(
+    state: PlaybackUiState,
+    onClose: () -> Unit,
+    onPlayPause: () -> Unit,
+    onPrevious: () -> Unit,
+    onNext: () -> Unit,
+    onSeek: (Long) -> Unit
+) {
+    var dragPosition by remember(state.title) { mutableFloatStateOf(state.positionMs.toFloat()) }
+    val duration = state.durationMs.coerceAtLeast(1L)
+    Column(
+        Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF252A33), Ink, Ink))).padding(horizontal = 24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Row(Modifier.fillMaxWidth().padding(top = 18.dp, bottom = 22.dp), verticalAlignment = Alignment.CenterVertically) {
+            PlayerIconButton(NeptuneSymbol.ChevronDown, "Close player", onClose)
+            Spacer(Modifier.weight(1f))
+            Text("NOW PLAYING", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
+            Spacer(Modifier.weight(1f))
+            PlayerIconButton(NeptuneSymbol.More, "More options") {}
+        }
+        Spacer(Modifier.weight(0.4f))
+        Artwork(state.artwork, Modifier.fillMaxWidth().weight(4f), state.title, large = true)
+        Spacer(Modifier.height(30.dp))
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(state.title.ifBlank { "Nothing playing" }, color = Paper, fontSize = 22.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                Text(state.artist, color = Muted, fontSize = 14.sp, modifier = Modifier.padding(top = 5.dp), maxLines = 1)
+            }
+            PlayerIconButton(NeptuneSymbol.Heart, "Like track") {}
+        }
+        Spacer(Modifier.height(24.dp))
+        Slider(
+            value = state.positionMs.coerceIn(0L, duration).toFloat(),
+            onValueChange = { dragPosition = it },
+            onValueChangeFinished = { onSeek(dragPosition.toLong()) },
+            valueRange = 0f..duration.toFloat(),
+            modifier = Modifier.fillMaxWidth()
+        )
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text(formatTime(state.positionMs), color = Muted, fontSize = 10.sp)
+            Text(formatTime(state.durationMs), color = Muted, fontSize = 10.sp)
+        }
+        Spacer(Modifier.height(22.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
+            PlayerIconButton(NeptuneSymbol.Shuffle, "Shuffle") {}
+            PlayerIconButton(NeptuneSymbol.Previous, "Previous", onPrevious, 28.dp)
+            Surface(
+                modifier = Modifier.size(66.dp).clickable(onClick = onPlayPause),
+                shape = CircleShape,
+                color = Paper
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    NeptuneIcon(if (state.isPlaying) NeptuneSymbol.Pause else NeptuneSymbol.Play, if (state.isPlaying) "Pause" else "Play", tint = Ink, size = 27.dp)
+                }
+            }
+            PlayerIconButton(NeptuneSymbol.Next, "Next", onNext, 28.dp)
+            PlayerIconButton(NeptuneSymbol.Queue, "Queue") {}
+        }
+        Spacer(Modifier.weight(0.8f))
+        Text("NEPTUNES", color = Color(0xFF555555), fontSize = 9.sp, letterSpacing = 2.sp, modifier = Modifier.padding(bottom = 22.dp))
+    }
+}
+
+@Composable
+private fun TrackRow(track: YouTubeTrack, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(13.dp)).clickable(onClick = onClick).padding(vertical = 7.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Artwork(track.artworkUrl, Modifier.size(52.dp), track.title)
+        Column(Modifier.weight(1f).padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text(track.title, color = Paper, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+            Text(track.artist, color = Muted, fontSize = 11.sp, maxLines = 1)
+        }
+        Text(formatTime(track.durationMs), color = Muted, fontSize = 10.sp)
+        NeptuneIcon(NeptuneSymbol.Play, "Play ${track.title}", tint = Muted, size = 17.dp, modifier = Modifier.padding(start = 12.dp, end = 4.dp))
+    }
+}
+
+@Composable
+private fun LibraryTrackRow(track: TrackEntity, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(13.dp)).clickable(onClick = onClick).padding(vertical = 7.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Artwork(track.artworkUrl, Modifier.size(50.dp), track.title)
+        Column(Modifier.weight(1f).padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text(track.title, color = Paper, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+            Text(track.artist, color = Muted, fontSize = 11.sp, maxLines = 1)
+        }
+        Text(formatTime(track.durationMs), color = Muted, fontSize = 10.sp)
+    }
+}
+
+@Composable
+private fun Artwork(url: String?, modifier: Modifier, title: String, large: Boolean = false) {
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(if (large) 26.dp else 11.dp),
+        color = Elevated,
+        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF343434))
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            if (!url.isNullOrBlank()) {
+                AsyncImage(model = url, contentDescription = "Artwork for $title", modifier = Modifier.fillMaxSize())
+            } else {
+                Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(Color(0xFF384253), Color(0xFF17191E)))))
+                NeptuneIcon(NeptuneSymbol.MusicNote, null, tint = Color(0xFFB7C2D5), size = if (large) 56.dp else 20.dp)
+            }
+        }
+    }
+}
+
+@Composable
+private fun PlayerIconButton(icon: NeptuneSymbol, description: String, onClick: () -> Unit, size: androidx.compose.ui.unit.Dp = 22.dp) {
+    Box(
+        Modifier.size(44.dp).clip(CircleShape).clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        NeptuneIcon(icon, description, tint = Paper, size = size)
+    }
+}
+
+@Composable
+private fun SectionTitle(title: String) {
+    Text(title, color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.7.sp)
+}
+
+@Composable
+private fun LoadingState(message: String) {
+    Column(Modifier.fillMaxWidth().padding(vertical = 44.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        CircularProgressIndicator(color = Accent, strokeWidth = 2.dp, modifier = Modifier.size(25.dp))
+        Text(message, color = Muted, fontSize = 12.sp)
+    }
+}
+
+@Composable
+private fun EmptyState(title: String, detail: String, onRetry: () -> Unit) {
+    Column(
+        Modifier.fillMaxWidth().padding(vertical = 28.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Text(title, color = Paper, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+        Text(detail, color = Muted, fontSize = 11.sp)
+        Button(onClick = onRetry, colors = ButtonDefaults.buttonColors(containerColor = Elevated, contentColor = Paper)) {
+            Text("Retry", fontSize = 12.sp)
+        }
+    }
+}
+
+private fun formatTime(milliseconds: Long): String {
+    val seconds = (milliseconds.coerceAtLeast(0L) / 1_000L).toInt()
+    return "${seconds / 60}:${(seconds % 60).toString().padStart(2, '0')}"
 }
