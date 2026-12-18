@@ -509,8 +509,7 @@ private fun HomeScreen(
     ) {
         item {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Made for your
-moments.", color = Paper, fontSize = 34.sp, lineHeight = 38.sp, fontWeight = FontWeight.Bold, letterSpacing = (-1.5).sp)
+                Text("Made for your\\nmoments.", color = Paper, fontSize = 34.sp, lineHeight = 38.sp, fontWeight = FontWeight.Bold, letterSpacing = (-1.5).sp)
                 Text("A quieter place for everything you play.", color = Muted, fontSize = 13.sp)
                 Surface(
                     modifier = Modifier.fillMaxWidth().clickable(onClick = onOpenSearch),
@@ -623,12 +622,11 @@ private fun LibraryScreen(
     }
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 20.dp, vertical = 8.dp, bottom = 180.dp),
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 20.dp, top = 8.dp, end = 20.dp, bottom = 180.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         item {
-            Text("Your music,
-kept close.", color = Paper, fontSize = 32.sp, lineHeight = 36.sp, fontWeight = FontWeight.Bold, letterSpacing = (-1.2).sp)
+            Text("Your music,\\nkept close.", color = Paper, fontSize = 32.sp, lineHeight = 36.sp, fontWeight = FontWeight.Bold, letterSpacing = (-1.2).sp)
             Text("${library.size} saved tracks", color = Muted, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp))
         }
         item {
