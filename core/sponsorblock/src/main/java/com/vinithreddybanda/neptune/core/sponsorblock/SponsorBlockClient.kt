@@ -53,7 +53,7 @@ class SponsorBlockClient(
 
         val response = httpClient.get("https://sponsor.ajay.app/api/skipSegments") {
             parameter("videoID", videoId)
-            categories.forEach { parameter("category", "\"${it.apiValue}\"") }
+            parameter("categories", categories.joinToString(prefix = "[", postfix = "]") { "\"${it.apiValue}\"" })
         }
         if (response.status.value == 404) return emptyList()
         check(response.status.value in 200..299) {

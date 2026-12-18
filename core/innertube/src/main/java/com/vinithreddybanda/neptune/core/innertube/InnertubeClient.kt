@@ -48,6 +48,15 @@ class InnertubeClient(
         })
     }
 
+    suspend fun browse(browseId: String, continuation: String? = null): JsonObject {
+        require(browseId.isNotBlank())
+        return execute("browse", buildJsonObject {
+            put("browseId", browseId)
+            if (!continuation.isNullOrBlank()) put("continuation", continuation)
+            put("context", context())
+        })
+    }
+
     suspend fun next(videoId: String): JsonObject {
         require(videoId.isNotBlank())
         return execute("next", buildJsonObject {
