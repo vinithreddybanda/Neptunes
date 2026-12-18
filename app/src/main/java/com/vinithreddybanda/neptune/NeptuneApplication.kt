@@ -5,6 +5,7 @@ import coil3.ImageLoader
 import coil3.SingletonImageLoader
 import coil3.disk.DiskCache
 import coil3.memory.MemoryCache
+import okio.Path.Companion.toOkioPath
 
 class NeptuneApplication : Application() {
     val services: NeptuneServiceGraph by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
@@ -22,11 +23,10 @@ class NeptuneApplication : Application() {
                 }
                 .diskCache {
                     DiskCache.Builder()
-                        .directory(cacheDir.resolve("neptune_artwork").toPath())
+                        .directory(cacheDir.resolve("neptune_artwork").toOkioPath())
                         .maxSizePercent(0.03)
                         .build()
                 }
-                .crossfade(120)
                 .build()
         }
     }

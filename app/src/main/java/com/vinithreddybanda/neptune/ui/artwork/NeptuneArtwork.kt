@@ -38,7 +38,7 @@ fun NeptuneArtwork(
         Box(
             Modifier.fillMaxSize().background(Color(0xFF20242C)),
             contentAlignment = Alignment.Center
-        )
+        ) {}
     }
 ) {
     val candidates = remember(url, provider, targetWidth, targetHeight) {
