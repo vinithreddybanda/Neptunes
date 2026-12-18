@@ -89,16 +89,29 @@ class YouTubeMusicRepository(private val client: InnertubeClient) {
         return null
     }
 
+    /**
+     * YouTube Music nests text below renderer-specific wrappers such as
+     * musicResponsiveListItemFlexColumnRenderer. Walk the tree rather than
+     * assuming the text object is directly attached to the row.
+     */
     private fun JsonElement.displayTextDeep(): String? = when (this) {
         is JsonPrimitive -> contentOrNull
         is JsonObject -> {
-            this["simpleText"]?.primitiveText()
-                ?: (this["runs"] as? JsonArray)?.mapNotNull {
-                    (it as? JsonObject)?.get("text")?.primitiveText()
+            this["simpleText"]?.primitiveText()?.takeIf(String::isNotBlank)
+                ?: (this["runs"] as? JsonArray)?.mapNotNull { run ->
+                    (run as? JsonObject)?.get("text")?.primitiveText()
                 }?.joinToString("")?.takeIf(String::isNotBlank)
-                ?: sequenceOf("text", "title", "label").mapNotNull { this[it]?.displayTextDeep() }.firstOrNull()
+                ?: sequenceOf("text", "title", "label", "accessibility")
+                    .mapNotNull { key -> this[key]?.displayTextDeep() }
+                    .firstOrNull { it.isNotBlank() }
+                ?: values.asSequence()
+                    .mapNotNull { child -> child.displayTextDeep() }
+                    .firstOrNull { it.isNotBlank() }
         }
-        is JsonArray -> mapNotNull { it.displayTextDeep() }.joinToString(" ").takeIf(String::isNotBlank)
+        is JsonArray -> mapNotNull { it.displayTextDeep() }
+            .filter(String::isNotBlank)
+            .joinToString(" ")
+            .takeIf(String::isNotBlank)
         else -> null
     }
 
