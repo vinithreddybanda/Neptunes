@@ -3,6 +3,7 @@ package com.vinithreddybanda.neptune.core.innertube
 import java.net.URI
 import java.net.URLDecoder
 import java.nio.charset.StandardCharsets
+import kotlinx.serialization.json.JsonObject
 
 data class YouTubePlaylistReference(val playlistId: String, val browseId: String)
 
@@ -23,4 +24,9 @@ object YouTubePlaylistImporter {
         val id = query["list"]?.takeIf(String::isNotBlank) ?: return null
         YouTubePlaylistReference(id, "VL$id")
     }.getOrNull()
+
+    suspend fun fetch(url: String, client: InnertubeClient): JsonObject {
+        val reference = parse(url) ?: throw IllegalArgumentException("Unsupported or invalid playlist URL.")
+        return client.browse(reference.browseId)
+    }
 }
