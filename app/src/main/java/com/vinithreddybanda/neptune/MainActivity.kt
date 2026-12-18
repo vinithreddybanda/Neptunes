@@ -70,7 +70,7 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
 import androidx.media3.session.MediaController
-import coil3.compose.AsyncImage
+import com.vinithreddybanda.neptune.ui.artwork.NeptuneArtwork
 import com.vinithreddybanda.neptune.core.data.TrackEntity
 import com.vinithreddybanda.neptune.core.innertube.YouTubeTrack
 import com.vinithreddybanda.neptune.core.player.PlaybackControllerConnection
@@ -795,7 +795,13 @@ private fun Artwork(url: String?, modifier: Modifier, title: String, large: Bool
     ) {
         Box(contentAlignment = Alignment.Center) {
             if (!url.isNullOrBlank()) {
-                AsyncImage(model = url, contentDescription = "Artwork for $title", modifier = Modifier.fillMaxSize())
+                NeptuneArtwork(
+                    url = url,
+                    contentDescription = "Artwork for $title",
+                    modifier = Modifier.fillMaxSize(),
+                    targetWidth = if (large) 1600 else 800,
+                    targetHeight = if (large) 1600 else 800
+                )
             } else {
                 Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(Color(0xFF384253), Color(0xFF17191E)))))
                 NeptuneIcon(NeptuneSymbol.MusicNote, null, tint = Color(0xFFB7C2D5), size = if (large) 56.dp else 20.dp)

@@ -118,7 +118,14 @@ class YouTubeMusicRepository(private val client: InnertubeClient) {
     private fun JsonElement.findThumbnail(): String? {
         val obj = this as? JsonObject ?: return null
         val thumbs = obj["thumbnails"] as? JsonArray ?: return null
-        return thumbs.lastOrNull()?.let { (it as? JsonObject)?.get("url")?.primitiveText() }
+        return thumbs.mapNotNull { item ->
+            val thumbnail = item as? JsonObject ?: return@mapNotNull null
+            val url = thumbnail["url"]?.primitiveText() ?: return@mapNotNull null
+            val width = (thumbnail["width"] as? JsonPrimitive)?.contentOrNull?.toIntOrNull() ?: 0
+            val height = (thumbnail["height"] as? JsonPrimitive)?.contentOrNull?.toIntOrNull() ?: 0
+            Triple(url, width, height)
+        }.maxByOrNull { (_, width, height) -> width.toLong() * height.toLong() }
+            ?.first
     }
 
     private fun String.toDurationMs(): Long {
