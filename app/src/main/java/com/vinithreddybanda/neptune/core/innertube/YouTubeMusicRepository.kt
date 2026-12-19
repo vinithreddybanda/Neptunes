@@ -169,11 +169,11 @@ class YouTubeMusicRepository(private val client: InnertubeClient) {
             visit(current)
             if (depth == maxDepth) continue
             when (current) {
-                is JsonObject -> current.values.toList().asReversed().forEach { child ->
-                    pending.addLast(child to depth + 1)
+                is JsonObject -> current.values.forEach { child ->
+                    if (pending.size < maxNodes) pending.addLast(child to depth + 1)
                 }
-                is JsonArray -> current.asReversed().forEach { child ->
-                    pending.addLast(child to depth + 1)
+                is JsonArray -> current.forEach { child ->
+                    if (pending.size < maxNodes) pending.addLast(child to depth + 1)
                 }
                 else -> Unit
             }
