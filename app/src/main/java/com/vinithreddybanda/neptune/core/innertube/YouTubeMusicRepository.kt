@@ -32,7 +32,8 @@ class YouTubeMusicRepository(private val client: InnertubeClient) {
         } catch (cancelled: CancellationException) {
             throw cancelled
         }
-        return parseHome(response)
+        val homeTracks = parseHome(response)
+        return if (homeTracks.isNotEmpty()) homeTracks else search("Top songs")
     }
 
     internal fun parseSearch(root: JsonObject): List<YouTubeTrack> {
