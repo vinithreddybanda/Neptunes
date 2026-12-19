@@ -166,6 +166,7 @@ private fun NeptuneMusicApp() {
     var homeTracks by remember { mutableStateOf<List<YouTubeTrack>>(emptyList()) }
     var homeCatalog by remember { mutableStateOf<CatalogPage?>(null) }
     var searchTracks by remember { mutableStateOf<List<YouTubeTrack>>(emptyList()) }
+    var searchCatalog by remember { mutableStateOf<CatalogPage?>(null) }
     var searchLoading by remember { mutableStateOf(false) }
     var homeLoading by remember { mutableStateOf(true) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
@@ -226,15 +227,16 @@ private fun NeptuneMusicApp() {
     LaunchedEffect(searchQuery) {
         if (searchQuery.isBlank()) {
             searchTracks = emptyList()
+            searchCatalog = null
             searchLoading = false
             return@LaunchedEffect
         }
         delay(380)
         searchLoading = true
         runCatching {
-            withContext(Dispatchers.IO) { graph.musicRepository.search(searchQuery.trim()) }
-        }.onSuccess { searchTracks = it }
-            .onFailure { errorMessage = "Search failed. Try again." }
+            withContext(Dispatchers.IO) { graph.musicRepository.searchPage(searchQuery.trim()) }
+        }.onSuccess { page -> searchCatalog = page; searchTracks = page.toPlayableTracks() }
+            .onFailure { errorMessage = "Search retrieval failed: ${it.message ?: "unknown error"}" }
         searchLoading = false
     }
 
@@ -298,9 +300,22 @@ private fun NeptuneMusicApp() {
                         query = searchQuery,
                         onQueryChange = { searchQuery = it },
                         tracks = searchTracks,
+                        page = searchCatalog,
                         loading = searchLoading,
                         onSearch = { searchQuery = it },
-                        onTrackClick = { track -> playTrack(track, searchTracks, controller, graph, scope) { errorMessage = it } }
+                        onTrackClick = { track -> playTrack(track, searchTracks, controller, graph, scope) { errorMessage = it } },
+                        onCatalogItemClick = { item ->
+                            item.videoId?.let { id ->
+                                val track = YouTubeTrack(id, item.title, item.subtitle.substringBefore(" • ").ifBlank { "YouTube Music" }, item.durationMs, item.artworkUrl)
+                                playTrack(track, searchTracks.ifEmpty { listOf(track) }, controller, graph, scope) { errorMessage = it }
+                            } ?: item.browseId?.let { browseId ->
+                                scope.launch {
+                                    runCatching { withContext(Dispatchers.IO) { graph.musicRepository.browse(browseId) } }
+                                        .onSuccess { searchCatalog = it.copy(title = item.title) }
+                                        .onFailure { errorMessage = "Could not open ${item.title}: ${it.message}" }
+                                }
+                            }
+                        }
                     )
                     Destination.Library -> LibraryScreen(
                         tracks = graph.listeningHistoryRepository.observeLibrary(),
@@ -616,58 +631,68 @@ private fun HomeScreen(
 
 @Composable
 private fun SearchScreen(
-    query: String,
-    onQueryChange: (String) -> Unit,
-    tracks: List<YouTubeTrack>,
-    loading: Boolean,
-    onSearch: (String) -> Unit,
-    onTrackClick: (YouTubeTrack) -> Unit
+    query: String, onQueryChange: (String) -> Unit, tracks: List<YouTubeTrack>,
+    page: CatalogPage?, loading: Boolean, onSearch: (String) -> Unit,
+    onTrackClick: (YouTubeTrack) -> Unit, onCatalogItemClick: (CatalogItem) -> Unit
 ) {
     Column(Modifier.fillMaxSize()) {
-        Surface(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
-            color = Panel,
-            shape = RoundedCornerShape(16.dp),
-            border = androidx.compose.foundation.BorderStroke(1.dp, Hairline)
-        ) {
+        Surface(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp), color = Panel,
+            shape = RoundedCornerShape(16.dp), border = androidx.compose.foundation.BorderStroke(1.dp, Hairline)) {
             Row(Modifier.padding(horizontal = 15.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                 NeptuneIcon(NeptuneSymbol.Search, null, tint = Muted, size = 19.dp)
                 Spacer(Modifier.width(10.dp))
-                BasicTextField(
-                    value = query,
-                    onValueChange = onQueryChange,
-                    modifier = Modifier.weight(1f),
-                    singleLine = true,
-                    textStyle = MaterialTheme.typography.bodyLarge.copy(color = Paper, fontSize = 14.sp),
+                BasicTextField(value = query, onValueChange = onQueryChange, modifier = Modifier.weight(1f),
+                    singleLine = true, textStyle = MaterialTheme.typography.bodyLarge.copy(color = Paper, fontSize = 14.sp),
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                     keyboardActions = KeyboardActions(onSearch = { onSearch(query) }),
-                    decorationBox = { inner ->
-                        Box {
-                            if (query.isEmpty()) Text("Songs, artists, albums…", color = Muted, fontSize = 14.sp)
-                            inner()
-                        }
-                    }
-                )
-                if (query.isNotEmpty()) {
-                    Text("×", color = Muted, fontSize = 22.sp, modifier = Modifier.clickable { onQueryChange("") }.padding(start = 8.dp))
-                }
+                    decorationBox = { inner -> Box { if (query.isEmpty()) Text("Songs, artists, albums…", color = Muted, fontSize = 14.sp); inner() } })
+                if (query.isNotEmpty()) Text("×", color = Muted, fontSize = 22.sp,
+                    modifier = Modifier.clickable { onQueryChange("") }.padding(start = 8.dp))
             }
         }
         when {
-            loading -> LoadingState("Searching YouTube Music…")
+            loading -> LoadingState("Searching the music catalog…")
             query.isBlank() -> Column(Modifier.padding(horizontal = 22.dp, vertical = 18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 SectionTitle("START WITH A SEARCH")
-                Text("Search songs, artists, albums and playlists.", color = Muted, fontSize = 13.sp)
+                Text("Search songs, artists, albums, playlists and videos.", color = Muted, fontSize = 13.sp)
             }
-            tracks.isEmpty() -> EmptyState("No results", "Try a different title or artist.")
-            else -> LazyColumn(
-                modifier = Modifier.fillMaxSize(),
+            page?.sections.isNullOrEmpty() && tracks.isEmpty() -> EmptyState("No results", "Try a different title or artist.")
+            else -> LazyColumn(Modifier.fillMaxSize(),
                 contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 170.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                item { SectionTitle("TOP RESULTS") }
-                items(tracks, key = { it.videoId }) { track ->
-                    TrackRow(track = track, onClick = { onTrackClick(track) })
+                verticalArrangement = Arrangement.spacedBy(18.dp)) {
+                if (!page?.chips.isNullOrEmpty()) item {
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(page!!.chips, key = { it.title + (it.browseId ?: "") }) { chip ->
+                            Surface(Modifier.clickable {
+                                chip.browseId?.let { onCatalogItemClick(CatalogItem(it, CatalogItemType.UNKNOWN, chip.title, browseId = it)) }
+                            }, shape = CircleShape, color = if (chip.selected) Paper else Panel,
+                                border = androidx.compose.foundation.BorderStroke(1.dp, Hairline)) {
+                                Text(chip.title, color = if (chip.selected) Ink else Paper, fontSize = 12.sp,
+                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp))
+                            }
+                        }
+                    }
+                }
+                items(page?.sections.orEmpty(), key = CatalogSection::id) { section ->
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        if (section.title.isNotBlank()) SectionTitle(section.title.uppercase())
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            items(section.items, key = CatalogItem::id) { item ->
+                                Surface(Modifier.width(124.dp).clickable { onCatalogItemClick(item) }, color = Color.Transparent) {
+                                    Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                                        Artwork(item.artworkUrl, Modifier.size(124.dp), item.title)
+                                        Text(item.title, color = Paper, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 2)
+                                        Text(item.subtitle.ifBlank { item.type.name.lowercase().replaceFirstChar(Char::uppercase) },
+                                            color = Muted, fontSize = 10.sp, maxLines = 1)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                if (page?.sections.isNullOrEmpty()) {
+                    item { SectionTitle("TOP RESULTS") }
+                    items(tracks, key = YouTubeTrack::videoId) { track -> TrackRow(track = track, onClick = { onTrackClick(track) }) }
                 }
             }
         }
