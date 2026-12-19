@@ -4,8 +4,10 @@ Neptunes is distributed under GNU GPL version 3.
 
 ## Source projects reviewed for backend integration
 
-- https://github.com/maxrave-dev/SimpMusic — reviewed as an implementation reference for Home/Search/Library information architecture and YouTube Music data flows. No SimpMusic source files are copied into the UI implementation; the Neptunes UI and InnerTube repository adapter are independently implemented.
+- https://github.com/maxrave-dev/SimpMusic — GPL-3.0. Reviewed for repository boundaries, typed search parsers, feature-specific catalog repositories, and browse/search data flows. Neptunes' current catalog parser is independently implemented.
 - https://github.com/MetrolistGroup/Metrolist — reviewed as an implementation reference; no source files copied in this commit.
+- https://github.com/vivizzz007/vivi-music — GPL-3.0. Reviewed for InnerTube client profiles, visitor-data/session handling, retry behavior, home shelves, search summaries, and catalog page parsing. Neptunes' transport and parser are adapted independently under the repository's GPL-3.0 license.
+- https://github.com/Ngoni-Sama/Convx — GPL-3.0. Reviewed for explicit InnerTube repository operations, typed result mapping, request fallback, and transient-failure handling. Neptunes' implementation is adapted independently under the repository's GPL-3.0 license.
 - https://github.com/yuuichi-s/AsterTune — the downloader/signature bridge in `core/innertube/.../NewPipeStreamUrlResolver.kt` is adapted from its GPL-3.0 InnerTube/NewPipe bridge: https://github.com/yuuichi-s/AsterTune/blob/dev/innertube/src/main/java/com/zionhuang/innertube/NewPipe.kt. The implementation is adapted to Neptunes' namespace and retains the upstream project's GPL-3.0 licensing.
 
 ## Application dependencies added for the UI
