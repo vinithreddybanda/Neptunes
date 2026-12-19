@@ -15,4 +15,4 @@ dependencyResolutionManagement {
     }
 }
 rootProject.name = "Neptune"
-include(":app", ":core:artwork", ":core:innertube", ":core:lyrics", ":core:dedup", ":core:data", ":core:player", ":core:ui", ":core:sponsorblock")
+include(":app", ":core:artwork", ":core:innertube", ":core:lyrics", ":core:dedup", ":core:data", ":core:player", ":core:sponsorblock")

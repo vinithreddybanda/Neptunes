@@ -44,7 +44,6 @@ dependencies {
     implementation(project(":core:dedup"))
     implementation(project(":core:data"))
     implementation(project(":core:player"))
-    implementation(project(":core:ui"))
     implementation(project(":core:sponsorblock"))
 
     implementation("com.github.cosmictaserdev-creator.Jetpack_SF_Symbols:sfsymbols:1.1.1")
