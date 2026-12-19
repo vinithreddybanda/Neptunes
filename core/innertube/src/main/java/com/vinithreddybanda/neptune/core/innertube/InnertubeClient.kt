@@ -22,7 +22,7 @@ data class InnertubeConfiguration(
     val clientVersion: String = "1.20260114.03.00",
     val userAgent: String = "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:140.0) Gecko/20100101 Firefox/140.0",
     val hl: String = "en",
-    val gl: String = "US"
+    val gl: String = "IN"
 ) {
     init {
         require(clientVersion.isNotBlank())
@@ -87,8 +87,11 @@ class InnertubeClient(
             parameter("prettyPrint", false)
             configuration.apiKey?.takeIf(String::isNotBlank)?.let { parameter("key", it) }
             contentType(ContentType.Application.Json)
-            header("Origin", "https://music.youtube.com")
+            header("X-Goog-Api-Format-Version", "1")
+            header("X-Origin", "https://music.youtube.com")
             header("Referer", "https://music.youtube.com/")
+            header("Accept", "application/json")
+            header("Accept-Language", "${configuration.hl}-${configuration.gl},${configuration.hl};q=0.9")
             header("X-YouTube-Client-Name", configuration.clientId)
             header("X-YouTube-Client-Version", configuration.clientVersion)
             header("User-Agent", configuration.userAgent)
