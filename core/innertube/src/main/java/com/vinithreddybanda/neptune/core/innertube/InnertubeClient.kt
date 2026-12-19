@@ -50,7 +50,7 @@ class InnertubeClient(
  private suspend fun execute(endpoint:String,payload:JsonObject):JsonObject {
   var last:Throwable?=null
   for(profile in configuration.profiles){
-   repeat(MAX_ATTEMPTS){attempt->
+   for(attempt in 0 until MAX_ATTEMPTS){
     try {
      val response=httpClient.post(API_BASE+"/"+endpoint){
       parameter("prettyPrint",false);configuration.apiKey?.takeIf(String::isNotBlank)?.let{parameter("key",it)}
@@ -68,11 +68,13 @@ class InnertubeClient(
       return parsed
      }
      last=IllegalStateException("InnerTube "+endpoint+" HTTP "+status+": "+body.take(240))
-     if(status==429||status in 500..599){if(attempt<MAX_ATTEMPTS-1)delay(RETRY_BASE_MS*(1L shl attempt)) else if(status==429)delay(RATE_LIMIT_COOLDOWN_MS)}
-     else return@repeat
+     if(status==429||status in 500..599){
+      if(attempt<MAX_ATTEMPTS-1)delay(RETRY_BASE_MS*(1L shl attempt))
+      else if(status==429)delay(RATE_LIMIT_COOLDOWN_MS)
+     } else break
     }catch(cancelled:CancellationException){throw cancelled}
     catch(io:IOException){last=io;if(attempt<MAX_ATTEMPTS-1)delay(RETRY_BASE_MS*(1L shl attempt))}
-    catch(failure:Throwable){last=failure;return@repeat}
+    catch(failure:Throwable){last=failure;break}
    }
   }
   throw IllegalStateException("InnerTube "+endpoint+" failed across "+configuration.profiles.size+" client profiles",last)
