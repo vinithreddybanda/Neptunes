@@ -15,8 +15,8 @@ internal object CatalogResponseParser {
   val items=shelf?.arr("contents").orEmpty().mapNotNull(::item); val token=shelf?.continuation()
   return CatalogPage(sections=if(items.isEmpty()) emptyList() else listOf(CatalogSection("continuation","",CatalogLayout.LIST,items,token)),continuation=token)
  }
- private fun section(indexed:IndexedValue<JsonElement>):CatalogSection? {
-  val (index,e)=indexed; val o=e.objOrNull()?:return null
+ private fun section(index:Int,e:JsonElement):CatalogSection? {
+  val o=e.objOrNull()?:return null
   val carousel=o.obj("musicCarouselShelfRenderer"); val shelf=o.obj("musicShelfRenderer"); val grid=o.obj("gridRenderer"); val playlist=o.obj("musicPlaylistShelfRenderer"); val card=o.obj("musicCardShelfRenderer"); val itemSection=o.obj("itemSectionRenderer")
   val r=carousel?:shelf?:grid?:playlist?:card?:itemSection?:return null
   val h=r.obj("header"); val title=h?.obj("musicCarouselShelfBasicHeaderRenderer")?.obj("title")?.displayText()?:h?.obj("musicShelfHeaderRenderer")?.obj("title")?.displayText()?:r.obj("title")?.displayText().orEmpty()
