@@ -20,7 +20,7 @@ internal object CatalogResponseParser {
   val carousel=o.obj("musicCarouselShelfRenderer"); val shelf=o.obj("musicShelfRenderer"); val grid=o.obj("gridRenderer"); val playlist=o.obj("musicPlaylistShelfRenderer"); val card=o.obj("musicCardShelfRenderer"); val itemSection=o.obj("itemSectionRenderer")
   val r=carousel?:shelf?:grid?:playlist?:card?:itemSection?:return null
   val h=r.obj("header"); val title=h?.obj("musicCarouselShelfBasicHeaderRenderer")?.obj("title")?.displayText()?:h?.obj("musicShelfHeaderRenderer")?.obj("title")?.displayText()?:r.obj("title")?.displayText().orEmpty()
-  val raw=(when {carousel!=null->carousel.arr("contents");shelf!=null->shelf.arr("contents");grid!=null->grid.arr("items");playlist!=null->playlist.arr("contents");card!=null->card.arr("contents");else->itemSection.arr("contents")}).orEmpty()
+  val raw=(when {carousel!=null->carousel.arr("contents");shelf!=null->shelf.arr("contents");grid!=null->grid.arr("items");playlist!=null->playlist.arr("contents");card!=null->card.arr("contents");else->itemSection?.arr("contents")}).orEmpty()
   val items=raw.mapNotNull(::item).distinctBy{it.id}; if(items.isEmpty()&&card==null)return null
   val layout=when{carousel!=null->CatalogLayout.CAROUSEL;grid!=null->CatalogLayout.GRID;shelf!=null||playlist!=null||itemSection!=null->CatalogLayout.LIST;else->CatalogLayout.CARD}
   return CatalogSection("section-"+index+"-"+title.hashCode(),title,layout,items,r.continuation())
