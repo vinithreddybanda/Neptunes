@@ -87,6 +87,7 @@ import com.vinithreddybanda.neptune.ui.components.icons.NeptuneSymbol
 import com.vinithreddybanda.neptune.ui.components.navigation.NeptuneCapsuleNavigation
 import com.vinithreddybanda.neptune.ui.components.navigation.NeptuneNavigationItem
 import com.vinithreddybanda.neptune.ui.theme.NeptuneTypography
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -169,6 +170,10 @@ private fun NeptuneMusicApp() {
     var searchCatalog by remember { mutableStateOf<CatalogPage?>(null) }
     var searchLoading by remember { mutableStateOf(false) }
     var homeLoading by remember { mutableStateOf(true) }
+    var homeError by remember { mutableStateOf<String?>(null) }
+    var homeRetryToken by remember { mutableStateOf(0) }
+    var searchError by remember { mutableStateOf<String?>(null) }
+    var searchRetryToken by remember { mutableStateOf(0) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
     var playback by remember { mutableStateOf(PlaybackUiState()) }
     val scope = rememberCoroutineScope()
@@ -216,28 +221,51 @@ private fun NeptuneMusicApp() {
         }
     }
 
-    LaunchedEffect(Unit) {
+    LaunchedEffect(homeRetryToken) {
         homeLoading = true
-        runCatching { withContext(Dispatchers.IO) { loadHomeCatalog(graph) } }
-            .onSuccess { page -> homeCatalog = page; homeTracks = page.toPlayableTracks() }
-            .onFailure { errorMessage = "Home retrieval failed: ${it.message ?: "unknown error"}" }
-        homeLoading = false
+        homeError = null
+        try {
+            val page = withContext(Dispatchers.IO) { loadHomeCatalog(graph) }
+            homeCatalog = page
+            homeTracks = page.toPlayableTracks()
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (failure: Exception) {
+            homeError = failure.message?.takeIf(String::isNotBlank)
+                ?: "The music service could not return Home data."
+        } finally {
+            homeLoading = false
+        }
     }
 
-    LaunchedEffect(searchQuery) {
+    LaunchedEffect(searchQuery, searchRetryToken) {
         if (searchQuery.isBlank()) {
             searchTracks = emptyList()
             searchCatalog = null
+            searchError = null
             searchLoading = false
             return@LaunchedEffect
         }
-        delay(380)
+
         searchLoading = true
-        runCatching {
-            withContext(Dispatchers.IO) { graph.musicRepository.searchPage(searchQuery.trim()) }
-        }.onSuccess { page -> searchCatalog = page; searchTracks = page.toPlayableTracks() }
-            .onFailure { errorMessage = "Search retrieval failed: ${it.message ?: "unknown error"}" }
-        searchLoading = false
+        searchError = null
+        searchTracks = emptyList()
+        searchCatalog = null
+        try {
+            delay(380)
+            val page = withContext(Dispatchers.IO) {
+                graph.musicRepository.searchPage(searchQuery.trim())
+            }
+            searchCatalog = page
+            searchTracks = page.toPlayableTracks()
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (failure: Exception) {
+            searchError = failure.message?.takeIf(String::isNotBlank)
+                ?: "The music service could not complete this search."
+        } finally {
+            searchLoading = false
+        }
     }
 
     BackHandler(enabled = fullPlayerVisible) { fullPlayerVisible = false }
@@ -257,15 +285,8 @@ private fun NeptuneMusicApp() {
                         tracks = homeTracks,
                         page = homeCatalog,
                         loading = homeLoading,
-                        onRetry = {
-                            scope.launch {
-                                homeLoading = true
-                                runCatching { withContext(Dispatchers.IO) { loadHomeCatalog(graph) } }
-                                    .onSuccess { page -> homeCatalog = page; homeTracks = page.toPlayableTracks() }
-                                    .onFailure { errorMessage = "Home retrieval failed: ${it.message ?: "unknown error"}" }
-                                homeLoading = false
-                            }
-                        },
+                        error = homeError,
+                        onRetry = { homeRetryToken += 1 },
                         onTrackClick = { track -> playTrack(track, homeTracks, controller, graph, scope) { errorMessage = it } },
                         onCatalogItemClick = { item ->
                             item.videoId?.let { id ->
@@ -302,6 +323,8 @@ private fun NeptuneMusicApp() {
                         tracks = searchTracks,
                         page = searchCatalog,
                         loading = searchLoading,
+                        error = searchError,
+                        onRetry = { searchRetryToken += 1 },
                         onSearch = { searchQuery = it },
                         onTrackClick = { track -> playTrack(track, searchTracks, controller, graph, scope) { errorMessage = it } },
                         onCatalogItemClick = { item ->
@@ -398,10 +421,15 @@ private fun NeptuneMusicApp() {
 
 private suspend fun loadHomeCatalog(graph: NeptuneServiceGraph): CatalogPage {
     val page = graph.musicRepository.homePage()
-    if (page.sections.isNotEmpty()) return page
-    // A search fallback is used only when the home renderer is unsupported/empty.
+    if (page.items.isNotEmpty()) return page
+
+    // Only fall back when the Home response contains no parseable catalog items.
     val fallback = graph.musicRepository.searchPage("Top songs")
-    return fallback.copy(title = "Popular music")
+    if (fallback.items.isNotEmpty()) return fallback.copy(title = "Popular music")
+
+    throw IllegalStateException(
+        "The service responded, but no catalog items could be parsed from Home or the fallback search."
+    )
 }
 
 private fun CatalogPage.toPlayableTracks(): List<YouTubeTrack> = items
@@ -545,6 +573,7 @@ private fun HomeScreen(
     tracks: List<YouTubeTrack>,
     page: CatalogPage?,
     loading: Boolean,
+    error: String?,
     onRetry: () -> Unit,
     onTrackClick: (YouTubeTrack) -> Unit,
     onCatalogItemClick: (CatalogItem) -> Unit,
@@ -558,7 +587,7 @@ private fun HomeScreen(
     ) {
         item {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Made for your\\nmoments.", color = Paper, fontSize = 34.sp, lineHeight = 38.sp, fontWeight = FontWeight.Bold, letterSpacing = (-1.5).sp)
+                Text("Made for your\nmoments.", color = Paper, fontSize = 34.sp, lineHeight = 38.sp, fontWeight = FontWeight.Bold, letterSpacing = (-1.5).sp)
                 Text("A quieter place for everything you play.", color = Muted, fontSize = 13.sp)
                 Surface(
                     modifier = Modifier.fillMaxWidth().clickable(onClick = onOpenSearch),
@@ -592,8 +621,10 @@ private fun HomeScreen(
         }
         if (loading) {
             item { LoadingState("Finding something worth playing…") }
+        } else if (!error.isNullOrBlank()) {
+            item { EmptyState("Couldn't load music", error, onRetry) }
         } else if (page?.sections.isNullOrEmpty() && tracks.isEmpty()) {
-            item { EmptyState("No music returned", "The service returned no catalog sections. Retry to request fresh data.", onRetry) }
+            item { EmptyState("Nothing here yet", "The catalog returned no music for this page. Try again.", onRetry) }
         } else {
             items(page?.sections.orEmpty(), key = CatalogSection::id) { section ->
                 Column(verticalArrangement = Arrangement.spacedBy(11.dp)) {
@@ -632,8 +663,9 @@ private fun HomeScreen(
 @Composable
 private fun SearchScreen(
     query: String, onQueryChange: (String) -> Unit, tracks: List<YouTubeTrack>,
-    page: CatalogPage?, loading: Boolean, onSearch: (String) -> Unit,
-    onTrackClick: (YouTubeTrack) -> Unit, onCatalogItemClick: (CatalogItem) -> Unit
+    page: CatalogPage?, loading: Boolean, error: String?, onRetry: () -> Unit,
+    onSearch: (String) -> Unit, onTrackClick: (YouTubeTrack) -> Unit,
+    onCatalogItemClick: (CatalogItem) -> Unit
 ) {
     Column(Modifier.fillMaxSize()) {
         Surface(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp), color = Panel,
@@ -652,11 +684,12 @@ private fun SearchScreen(
         }
         when {
             loading -> LoadingState("Searching the music catalog…")
+            !error.isNullOrBlank() -> EmptyState("Search couldn't load", error, onRetry)
             query.isBlank() -> Column(Modifier.padding(horizontal = 22.dp, vertical = 18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 SectionTitle("START WITH A SEARCH")
                 Text("Search songs, artists, albums, playlists and videos.", color = Muted, fontSize = 13.sp)
             }
-            page?.sections.isNullOrEmpty() && tracks.isEmpty() -> EmptyState("No results", "Try a different title or artist.")
+            page?.sections.isNullOrEmpty() && tracks.isEmpty() -> EmptyState("No results", "Try a different title or artist.", onRetry)
             else -> LazyColumn(Modifier.fillMaxSize(),
                 contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 170.dp),
                 verticalArrangement = Arrangement.spacedBy(18.dp)) {
@@ -713,7 +746,7 @@ private fun LibraryScreen(
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         item {
-            Text("Your music,\\nkept close.", color = Paper, fontSize = 32.sp, lineHeight = 36.sp, fontWeight = FontWeight.Bold, letterSpacing = (-1.2).sp)
+            Text("Your music,\nkept close.", color = Paper, fontSize = 32.sp, lineHeight = 36.sp, fontWeight = FontWeight.Bold, letterSpacing = (-1.2).sp)
             Text("${library.size} saved tracks", color = Muted, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp))
         }
         item {
@@ -723,7 +756,7 @@ private fun LibraryScreen(
                         NeptuneIcon(NeptuneSymbol.Heart, null, tint = Paper, size = 21.dp)
                     }
                     Column(Modifier.weight(1f).padding(start = 13.dp)) {
-                        Text("Liked & saved", color = Paper, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                        Text("Liked & saved", color = Paper, fontWeight = FontWeight.Bold, fontSize = 14.sp)
                         Text("Tracks played on this device", color = Muted, fontSize = 11.sp)
                     }
                     Text(library.size.toString(), color = Muted, fontSize = 12.sp)
@@ -762,7 +795,7 @@ private fun MiniPlayer(
             Row(Modifier.padding(horizontal = 11.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
                 Artwork(state.artwork, Modifier.size(42.dp), state.title)
                 Column(Modifier.weight(1f).padding(horizontal = 11.dp)) {
-                    Text(state.title, color = Paper, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                    Text(state.title, color = Paper, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                     Text(state.artist, color = Muted, fontSize = 10.sp, maxLines = 1)
                 }
                 PlayerIconButton(if (state.isPlaying) NeptuneSymbol.Pause else NeptuneSymbol.Play, if (state.isPlaying) "Pause" else "Play", onPlayPause)
@@ -849,7 +882,7 @@ private fun TrackRow(track: YouTubeTrack, onClick: () -> Unit) {
     ) {
         Artwork(track.artworkUrl, Modifier.size(52.dp), track.title)
         Column(Modifier.weight(1f).padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Text(track.title, color = Paper, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+            Text(track.title, color = Paper, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1)
             Text(track.artist, color = Muted, fontSize = 11.sp, maxLines = 1)
         }
         Text(formatTime(track.durationMs), color = Muted, fontSize = 10.sp)
@@ -865,7 +898,7 @@ private fun LibraryTrackRow(track: TrackEntity, onClick: () -> Unit) {
     ) {
         Artwork(track.artworkUrl, Modifier.size(50.dp), track.title)
         Column(Modifier.weight(1f).padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Text(track.title, color = Paper, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+            Text(track.title, color = Paper, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1)
             Text(track.artist, color = Muted, fontSize = 11.sp, maxLines = 1)
         }
         Text(formatTime(track.durationMs), color = Muted, fontSize = 10.sp)
@@ -927,7 +960,7 @@ private fun EmptyState(title: String, detail: String, onRetry: (() -> Unit)? = n
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Text(title, color = Paper, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+        Text(title, color = Paper, fontSize = 15.sp, fontWeight = FontWeight.Bold)
         Text(detail, color = Muted, fontSize = 11.sp)
         if (onRetry != null) {
             Button(onClick = onRetry, colors = ButtonDefaults.buttonColors(containerColor = Elevated, contentColor = Paper)) {
