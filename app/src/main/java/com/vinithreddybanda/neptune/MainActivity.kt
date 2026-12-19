@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -73,6 +74,11 @@ import androidx.media3.session.MediaController
 import com.vinithreddybanda.neptune.ui.artwork.NeptuneArtwork
 import com.vinithreddybanda.neptune.core.data.TrackEntity
 import com.vinithreddybanda.neptune.core.innertube.YouTubeTrack
+import com.vinithreddybanda.neptune.core.innertube.CatalogPage
+import com.vinithreddybanda.neptune.core.innertube.CatalogSection
+import com.vinithreddybanda.neptune.core.innertube.CatalogChip
+import com.vinithreddybanda.neptune.core.innertube.CatalogItem
+import com.vinithreddybanda.neptune.core.innertube.CatalogItemType
 import com.vinithreddybanda.neptune.core.player.PlaybackControllerConnection
 import com.vinithreddybanda.neptune.core.player.PlaybackQueueController
 import com.vinithreddybanda.neptune.core.ui.NeptunePageTransition
@@ -158,6 +164,7 @@ private fun NeptuneMusicApp() {
     var fullPlayerVisible by remember { mutableStateOf(false) }
     var searchQuery by remember { mutableStateOf("") }
     var homeTracks by remember { mutableStateOf<List<YouTubeTrack>>(emptyList()) }
+    var homeCatalog by remember { mutableStateOf<CatalogPage?>(null) }
     var searchTracks by remember { mutableStateOf<List<YouTubeTrack>>(emptyList()) }
     var searchLoading by remember { mutableStateOf(false) }
     var homeLoading by remember { mutableStateOf(true) }
@@ -210,9 +217,9 @@ private fun NeptuneMusicApp() {
 
     LaunchedEffect(Unit) {
         homeLoading = true
-        runCatching { withContext(Dispatchers.IO) { loadHomeTracks(graph) } }
-            .onSuccess { homeTracks = it }
-            .onFailure { errorMessage = "Home could not load. Check your connection and retry." }
+        runCatching { withContext(Dispatchers.IO) { loadHomeCatalog(graph) } }
+            .onSuccess { page -> homeCatalog = page; homeTracks = page.toPlayableTracks() }
+            .onFailure { errorMessage = "Home retrieval failed: ${it.message ?: "unknown error"}" }
         homeLoading = false
     }
 
@@ -246,17 +253,45 @@ private fun NeptuneMusicApp() {
                 when (page) {
                     Destination.Home -> HomeScreen(
                         tracks = homeTracks,
+                        page = homeCatalog,
                         loading = homeLoading,
                         onRetry = {
                             scope.launch {
                                 homeLoading = true
-                                runCatching { withContext(Dispatchers.IO) { loadHomeTracks(graph) } }
-                                    .onSuccess { homeTracks = it }
-                                    .onFailure { errorMessage = "Home could not load. Check your connection." }
+                                runCatching { withContext(Dispatchers.IO) { loadHomeCatalog(graph) } }
+                                    .onSuccess { page -> homeCatalog = page; homeTracks = page.toPlayableTracks() }
+                                    .onFailure { errorMessage = "Home retrieval failed: ${it.message ?: "unknown error"}" }
                                 homeLoading = false
                             }
                         },
                         onTrackClick = { track -> playTrack(track, homeTracks, controller, graph, scope) { errorMessage = it } },
+                        onCatalogItemClick = { item ->
+                            item.videoId?.let { id ->
+                                val track = YouTubeTrack(id, item.title, item.subtitle.substringBefore(" • ").ifBlank { "YouTube Music" }, item.durationMs, item.artworkUrl)
+                                playTrack(track, homeTracks.ifEmpty { listOf(track) }, controller, graph, scope) { errorMessage = it }
+                            } ?: item.browseId?.let { browseId ->
+                                scope.launch {
+                                    runCatching { withContext(Dispatchers.IO) { graph.musicRepository.browse(browseId) } }
+                                        .onSuccess { homeCatalog = it.copy(title = item.title) }
+                                        .onFailure { errorMessage = "Could not open ${item.title}: ${it.message}" }
+                                }
+                            } ?: item.playlistId?.let { playlistId ->
+                                scope.launch {
+                                    runCatching { withContext(Dispatchers.IO) { graph.musicRepository.playlist(playlistId) } }
+                                        .onSuccess { homeCatalog = it.copy(title = item.title) }
+                                        .onFailure { errorMessage = "Could not open playlist: ${it.message}" }
+                                }
+                            }
+                        },
+                        onChipClick = { chip ->
+                            chip.browseId?.let { browseId ->
+                                scope.launch {
+                                    runCatching { withContext(Dispatchers.IO) { graph.musicRepository.browse(browseId, chip.params) } }
+                                        .onSuccess { homeCatalog = it.copy(title = chip.title) }
+                                        .onFailure { errorMessage = "Could not load ${chip.title}: ${it.message}" }
+                                }
+                            }
+                        },
                         onOpenSearch = { destination = Destination.Search }
                     )
                     Destination.Search -> SearchScreen(
@@ -346,24 +381,20 @@ private fun NeptuneMusicApp() {
     }
 }
 
-private suspend fun loadHomeTracks(graph: NeptuneServiceGraph): List<YouTubeTrack> {
-    val localRecommendations = runCatching {
-        graph.listeningHistoryRepository.quickPicks(
-            engine = graph.recommendationEngine,
-            limit = 8
-        )
-    }.getOrDefault(emptyList()).map { track ->
-        YouTubeTrack(
-            videoId = track.videoId,
-            title = track.title,
-            artist = track.artist,
-            durationMs = track.durationMs,
-            artworkUrl = track.artworkUrl
-        )
-    }
-    val remote = graph.musicRepository.home()
-    return (localRecommendations + remote).distinctBy(YouTubeTrack::videoId)
+private suspend fun loadHomeCatalog(graph: NeptuneServiceGraph): CatalogPage {
+    val page = graph.musicRepository.homePage()
+    if (page.sections.isNotEmpty()) return page
+    // A search fallback is used only when the home renderer is unsupported/empty.
+    val fallback = graph.musicRepository.searchPage("Top songs")
+    return fallback.copy(title = "Popular music")
 }
+
+private fun CatalogPage.toPlayableTracks(): List<YouTubeTrack> = items
+    .filter { it.type == CatalogItemType.SONG || it.type == CatalogItemType.VIDEO }
+    .mapNotNull { item ->
+        val id = item.videoId ?: return@mapNotNull null
+        YouTubeTrack(id, item.title, item.subtitle.substringBefore(" • ").ifBlank { "YouTube Music" }, item.durationMs, item.artworkUrl)
+    }.distinctBy(YouTubeTrack::videoId)
 
 private fun MediaController.toPlaybackUiState(): PlaybackUiState {
     val item = currentMediaItem ?: return PlaybackUiState()
@@ -497,9 +528,12 @@ private fun AppHeader(destination: Destination, onAccountClick: () -> Unit) {
 @Composable
 private fun HomeScreen(
     tracks: List<YouTubeTrack>,
+    page: CatalogPage?,
     loading: Boolean,
     onRetry: () -> Unit,
     onTrackClick: (YouTubeTrack) -> Unit,
+    onCatalogItemClick: (CatalogItem) -> Unit,
+    onChipClick: (CatalogChip) -> Unit,
     onOpenSearch: () -> Unit
 ) {
     LazyColumn(
@@ -513,8 +547,7 @@ private fun HomeScreen(
                 Text("A quieter place for everything you play.", color = Muted, fontSize = 13.sp)
                 Surface(
                     modifier = Modifier.fillMaxWidth().clickable(onClick = onOpenSearch),
-                    shape = RoundedCornerShape(16.dp),
-                    color = Panel,
+                    shape = RoundedCornerShape(16.dp), color = Panel,
                     border = androidx.compose.foundation.BorderStroke(1.dp, Hairline)
                 ) {
                     Row(Modifier.padding(horizontal = 15.dp, vertical = 15.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -525,29 +558,58 @@ private fun HomeScreen(
                 }
             }
         }
-        item {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                SectionTitle("YOUR LISTENING")
-                Text("QUICK PICKS", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.3.sp)
+        if (!page?.chips.isNullOrEmpty()) {
+            item {
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(page!!.chips, key = { it.title + (it.browseId ?: "") }) { chip ->
+                        Surface(
+                            modifier = Modifier.clickable { onChipClick(chip) },
+                            shape = CircleShape,
+                            color = if (chip.selected) Paper else Panel,
+                            border = androidx.compose.foundation.BorderStroke(1.dp, Hairline)
+                        ) {
+                            Text(chip.title, color = if (chip.selected) Ink else Paper, fontSize = 12.sp,
+                                modifier = Modifier.padding(horizontal = 15.dp, vertical = 9.dp))
+                        }
+                    }
+                }
             }
         }
         if (loading) {
             item { LoadingState("Finding something worth playing…") }
-        } else if (tracks.isEmpty()) {
-            item { EmptyState("No tracks returned", "Try again or search for a track.", onRetry) }
+        } else if (page?.sections.isNullOrEmpty() && tracks.isEmpty()) {
+            item { EmptyState("No music returned", "The service returned no catalog sections. Retry to request fresh data.", onRetry) }
         } else {
-            items(tracks.take(30), key = { it.videoId }) { track ->
-                TrackRow(track = track, onClick = { onTrackClick(track) })
+            items(page?.sections.orEmpty(), key = CatalogSection::id) { section ->
+                Column(verticalArrangement = Arrangement.spacedBy(11.dp)) {
+                    if (section.title.isNotBlank()) SectionTitle(section.title.uppercase())
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        items(section.items, key = CatalogItem::id) { item ->
+                            Surface(
+                                modifier = Modifier.width(124.dp).clickable { onCatalogItemClick(item) },
+                                color = Color.Transparent
+                            ) {
+                                Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                                    Artwork(item.artworkUrl, Modifier.size(124.dp), item.title)
+                                    Text(item.title, color = Paper, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 2)
+                                    Text(item.subtitle.ifBlank { item.type.name.lowercase().replaceFirstChar(Char::uppercase) },
+                                        color = Muted, fontSize = 10.sp, maxLines = 1)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            if (page?.sections.isNullOrEmpty() && tracks.isNotEmpty()) {
+                item { SectionTitle("QUICK PICKS") }
+                items(tracks.take(30), key = YouTubeTrack::videoId) { track ->
+                    TrackRow(track = track, onClick = { onTrackClick(track) })
+                }
             }
         }
         item {
-            Text(
-                "Discover music from YouTube Music. Recommendations improve as your local listening library grows.",
-                color = Muted,
-                fontSize = 11.sp,
-                lineHeight = 16.sp,
-                modifier = Modifier.padding(top = 8.dp, bottom = 20.dp)
-            )
+            Text("Discover music from the connected catalog. Shelves and categories are supplied by the service; Neptunes controls how they are presented.",
+                color = Muted, fontSize = 11.sp, lineHeight = 16.sp, modifier = Modifier.padding(top = 8.dp, bottom = 20.dp))
         }
     }
 }
